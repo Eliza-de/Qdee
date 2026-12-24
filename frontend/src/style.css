@@ -1,0 +1,260 @@
+:root {
+  --bg: #05080f;
+  --bg-2: #0a1120;
+  --panel: rgba(18, 28, 48, 0.55);
+  --panel-solid: #0f182b;
+  --line: rgba(120, 180, 255, 0.14);
+  --line-strong: rgba(120, 200, 255, 0.35);
+  --text: #e6f0ff;
+  --muted: #8193b2;
+  --accent: #22d3ee;
+  --accent-2: #818cf8;
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --danger: #f87171;
+  --glow-a: rgba(129, 140, 248, 0.16);
+  --glow-b: rgba(34, 211, 238, 0.12);
+  --tint: rgba(255, 255, 255, 0.04);
+  --input-bg: rgba(5, 10, 20, 0.6);
+  --btn-bg: rgba(34, 211, 238, 0.06);
+  --btn-hover: rgba(34, 211, 238, 0.14);
+  --danger-text: #fecaca;
+  --link: var(--accent);
+  --radius: 18px;
+  --font: 'IBM Plex Sans Thai', system-ui, 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', 'Noto Emoji', sans-serif;
+  --mono: 'Prompt', 'IBM Plex Sans Thai', 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', 'Noto Emoji', monospace;
+  color-scheme: dark;
+}
+
+/* ---- The Qdee look (every page except the TV display, which keeps the theme chosen per screen) ----
+   Clean hospital white: white paper on a cool light ground, deep ink, one hospital colour (the accent) that fills the top bar, the primary buttons
+   and the "your turn" moment. Calm rounded boxes, no glass, no glow. Light by default; the 🌙 button gives the night version. */
+:root[data-theme="light"] {
+  --bg: #f2f6f8;
+  --bg-2: #e6eef2;
+  --panel: #ffffff;
+  --panel-solid: #ffffff;
+  --line: rgba(15, 42, 61, 0.12);
+  --line-strong: rgba(15, 42, 61, 0.30);
+  --text: #0f2a3d;
+  --muted: #4b6070;
+  --accent: #0b6b8f;
+  --accent-2: #0f2a3d;
+  --on-accent: #ffffff;
+  --blob: #ffffff;
+  --on-blob: #0f2a3d;
+  --blob-2: #e6eef2;
+  --signal: var(--accent);
+  --on-signal: var(--on-accent);
+  --ok: #0f7a4f;
+  --warn: #a2500b;
+  --danger: #c2261d;
+  --danger-text: #b3221a;
+  --glow-a: transparent;
+  --glow-b: transparent;
+  --tint: #eef4f7;
+  --topbar-bg: var(--accent);
+  --topbar-fg: var(--on-accent);
+  --input-bg: #ffffff;
+  --btn-bg: #ffffff;
+  --btn-hover: #f3f8fa;
+  --link: #0b6b8f;
+  --shadow: 0 1px 2px rgba(15, 42, 61, 0.06), 0 6px 18px -12px rgba(15, 42, 61, 0.25);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #0c1820;
+  --bg-2: #12222d;
+  --panel: #13232e;
+  --panel-solid: #13232e;
+  --line: rgba(231, 239, 244, 0.12);
+  --line-strong: rgba(231, 239, 244, 0.30);
+  --text: #e7eff4;
+  --muted: #a3b5c1;
+  --accent: #5cc3e8;
+  --accent-2: #e7eff4;
+  --on-accent: #08202c;
+  --blob: #13232e;
+  --on-blob: #e7eff4;
+  --blob-2: #1a2d3a;
+  --signal: var(--accent);
+  --on-signal: var(--on-accent);
+  --ok: #6fd3a0;
+  --warn: #fbbf24;
+  --danger: #fca5a5;
+  --danger-text: #fecaca;
+  --glow-a: transparent;
+  --glow-b: transparent;
+  --tint: rgba(231, 239, 244, 0.06);
+  --topbar-bg: #13232e;
+  --topbar-fg: #e7eff4;
+  --input-bg: #0f1f29;
+  --btn-bg: #13232e;
+  --btn-hover: #1a2d3a;
+  --link: #8fd6f0;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 20px -12px rgba(0, 0, 0, 0.6);
+  color-scheme: dark;
+}
+/* the tracking page's other looks, chosen by the admin (data-look on the root; "clean" and "band" use the tokens above) */
+:root[data-look="cream"][data-theme="light"] {
+  --bg: #f5efe3; --bg-2: #ece4d3; --panel: #fffaf0; --panel-solid: #fffaf0; --text: #13284a; --muted: #4d5a70;
+  --line: rgba(19, 40, 74, 0.14); --line-strong: rgba(19, 40, 74, 0.38); --tint: rgba(19, 40, 74, 0.05);
+  --blob: color-mix(in srgb, var(--accent) 34%, #ffffff); --on-blob: #13284a; --signal: var(--accent); --on-signal: var(--on-accent);
+  --topbar-bg: #f5efe3; --topbar-fg: #13284a; --input-bg: #fffdf8; --btn-bg: #fffaf0; --btn-hover: #ffffff;
+}
+:root[data-look="cream"][data-theme="dark"] {
+  --bg: #0f1d33; --bg-2: #15284a; --panel: #172b4c; --panel-solid: #172b4c; --text: #f5efe3; --muted: #b9c2d2;
+  --blob: var(--accent); --on-blob: var(--on-accent); --signal: var(--accent); --on-signal: var(--on-accent); --topbar-bg: #0f1d33; --topbar-fg: #f5efe3;
+}
+:root[data-look="ticket"][data-theme="light"] {
+  --bg: #ebe6dc; --bg-2: #e0d9cb; --panel: #fffdf7; --panel-solid: #fffdf7; --text: #22252b; --muted: #555a63;
+  --line: rgba(34, 37, 43, 0.16); --line-strong: rgba(34, 37, 43, 0.4); --tint: rgba(34, 37, 43, 0.05);
+  --signal: var(--accent); --on-signal: var(--on-accent); --topbar-bg: #ebe6dc; --topbar-fg: #22252b; --input-bg: #fffdf7; --btn-bg: #fffdf7;
+}
+:root[data-look="ticket"][data-theme="dark"] {
+  --bg: #16171a; --bg-2: #1f2125; --panel: #23252a; --panel-solid: #23252a; --text: #f3efe6; --muted: #b3b6bd;
+  --signal: var(--accent); --on-signal: var(--on-accent); --topbar-bg: #16171a; --topbar-fg: #f3efe6;
+}
+:root[data-look="cream"] .topbar, :root[data-look="ticket"] .topbar { border-bottom: 3px solid var(--accent); }
+:root[data-look="cream"] .topbar .logo, :root[data-look="ticket"] .topbar .logo { background: var(--accent); color: var(--on-accent); }
+@supports not (color: color-mix(in srgb, red 50%, blue)) { :root[data-look="cream"][data-theme="light"] { --blob: var(--tint); } }
+
+:root { --display: 'Prompt', 'IBM Plex Sans Thai', system-ui, sans-serif; }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  font-family: var(--font);
+  color: var(--text);
+  background:
+    radial-gradient(1200px 600px at 85% -10%, var(--glow-a), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, var(--glow-b), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+}
+/* subtle tech grid */
+body::before {
+  content: '';
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background-image:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at center, black 20%, transparent 75%);
+  opacity: 0.35;
+}
+#app { position: relative; z-index: 1; }
+
+a { color: var(--link); text-decoration: none; }
+h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -0.01em; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+
+.container { max-width: 1200px; margin: 0 auto; padding: 24px 16px 64px; }
+
+.glass {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 1px 0 rgba(255,255,255,0.04) inset, 0 20px 50px -20px rgba(0,0,0,0.6);
+}
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  font: inherit; font-weight: 500; font-size: 15px;
+  padding: 11px 18px; border-radius: 12px; cursor: pointer;
+  border: 1px solid var(--line-strong); background: var(--btn-bg); color: var(--text);
+  transition: transform .15s, background .2s, border-color .2s, box-shadow .2s;
+}
+.btn:hover { background: var(--btn-hover); border-color: var(--accent); }
+.btn:active { transform: scale(0.97); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.primary {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: var(--on-accent, #04101c); border: none; font-weight: 600;
+  box-shadow: 0 10px 30px -10px rgba(34, 211, 238, 0.6);
+}
+.btn.primary:hover { box-shadow: 0 12px 36px -8px rgba(34, 211, 238, 0.85); }
+.btn.ghost { background: transparent; }
+.btn.danger { border-color: rgba(248,113,113,.5); color: var(--danger-text); background: rgba(248,113,113,.08); }
+.btn.big { padding: 18px 28px; font-size: 20px; border-radius: 16px; }
+
+.input, select.input {
+  font: inherit; color: var(--text);
+  background: var(--input-bg); border: 1px solid var(--line-strong);
+  border-radius: 12px; padding: 11px 14px; width: 100%; outline: none;
+}
+select.input option, select.input optgroup { background: var(--panel-solid); color: var(--text); }
+.input::placeholder { color: var(--muted); opacity: .8; }
+.input:disabled { opacity: .6; }
+.input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
+/* keyboard focus is always visible, in the colour of the theme (WCAG 2.4.7); a tap with the finger shows nothing */
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.input:focus-visible { outline: none; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
+
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 500;
+  padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted);
+}
+.chip.accent { color: var(--link); border-color: rgba(34,211,238,.5); background: rgba(34,211,238,.08); }
+.chip.ok { color: var(--ok); border-color: rgba(52,211,153,.45); background: rgba(52,211,153,.08); }
+.chip.warn { color: var(--warn); border-color: rgba(251,191,36,.45); background: rgba(251,191,36,.08); }
+
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.live-dot.off { background: var(--danger); animation: none; }
+@keyframes ping { 70% { box-shadow: 0 0 0 9px rgba(52,211,153,0); } 100% { box-shadow: 0 0 0 0 rgba(52,211,153,0); } }
+
+.grid { display: grid; gap: 16px; }
+.section-title { font-size: 13px; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); margin-bottom: 12px; font-family: var(--mono); }
+
+.fade-enter-active, .fade-leave-active { transition: opacity .25s, transform .25s; }
+.fade-enter-from, .fade-leave-to { opacity: 0; transform: translateY(8px); }
+
+.toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 100;
+  padding: 12px 18px; border-radius: 12px; background: var(--panel-solid); border: 1px solid var(--line-strong);
+}
+
+/* The hospital's logo wherever it is shown: embossed like a sign. No frame: the logo itself gets a light edge, a stepped depth and a soft shadow under it */
+.logo-raised {
+  object-fit: contain;
+  filter:
+    drop-shadow(1.5px 0 0 rgba(255, 255, 255, .95))
+    drop-shadow(-1.5px 0 0 rgba(255, 255, 255, .95))
+    drop-shadow(0 1.5px 0 rgba(255, 255, 255, .95))
+    drop-shadow(0 -1.5px 0 rgba(255, 255, 255, .95))
+    drop-shadow(0 2px 0 rgba(15, 23, 42, .55))
+    drop-shadow(0 4px 0 rgba(15, 23, 42, .4))
+    drop-shadow(0 10px 12px rgba(0, 0, 0, .55));
+  transition: transform .25s, filter .25s;
+}
+.logo-raised:hover { transform: translateY(-2px); }
+
+/* ---- components in the Qdee look (data-theme set: every page but the TV display) ---- */
+:root[data-theme] body { background: var(--bg); }
+:root[data-theme] body::before { display: none; }
+:root[data-theme] h1, :root[data-theme] h2, :root[data-theme] h3 { font-family: var(--display); font-weight: 700; letter-spacing: 0; }
+:root[data-theme] .glass { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: var(--shadow); }
+:root[data-theme] .btn { border-radius: 10px; padding: 11px 18px; background: var(--btn-bg); border: 1.5px solid var(--line-strong); }
+:root[data-theme] .btn:hover { background: var(--btn-hover); border-color: var(--accent); }
+:root[data-theme] .btn.primary { background: var(--accent); color: var(--on-accent); border: 0; box-shadow: none; font-family: var(--display); font-weight: 600; }
+:root[data-theme] .btn.primary:hover { filter: brightness(1.08); box-shadow: none; }
+:root[data-theme] .btn.big { border-radius: 12px; }
+:root[data-theme] .input, :root[data-theme] select.input { border-radius: 10px; border: 1.5px solid var(--line-strong); }
+:root[data-theme] .input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+:root[data-theme] .chip { border-width: 1.5px; font-weight: 600; }
+:root[data-theme] .chip.accent { color: var(--link); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+:root[data-theme] .chip.ok { color: var(--ok); border-color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, transparent); }
+:root[data-theme] .chip.warn { color: var(--warn); border-color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, transparent); }
+:root[data-theme] .section-title { font-family: var(--display); font-size: 16px; font-weight: 700; text-transform: none; letter-spacing: 0; color: var(--text); }
+:root[data-theme] .live-dot { animation: none; box-shadow: none; }
+:root[data-theme] code { background: var(--tint); color: inherit; }
+/* the box that holds the one thing to read (a number, a room) */
+.blob { background: var(--blob); color: var(--on-blob); border: 1.5px solid var(--line-strong); border-radius: 16px; }
+
+/* browsers without color-mix() (Chrome before 111, older Android phones): links and focus rings in the plain accent colour */
+@supports not (color: color-mix(in srgb, red 50%, blue)) {
+  .input:focus { box-shadow: 0 0 0 3px var(--line-strong); }
+}

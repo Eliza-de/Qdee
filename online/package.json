@@ -1,0 +1,20 @@
+{
+  "name": "mediq-online",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Internet-facing patient queue tracking: receives signed snapshots from the hospital, serves them read-only",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "ratings": "node src/ratingsReport.js",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "mssql": "^11.0.1",
+    "socket.io": "^4.8.1",
+    "web-push": "^3.6.7"
+  }
+}

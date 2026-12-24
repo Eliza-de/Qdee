@@ -1,0 +1,19 @@
+# Example: the online tracking site behind your own reverse proxy (Nginx / Caddy / Cloudflare Tunnel).
+# Copy to docker-compose.yml, fill online/.env (see .env.example), then from the repository root:
+#   docker compose -f online/docker-compose.yml up -d --build
+#
+# The container listens on plain HTTP. Put HTTPS in front of it and set TRUST_PROXY=1 in .env so the per-visitor
+# rate limit sees the real address. Bind to localhost when the proxy runs on the same machine.
+services:
+  mediq-online:
+    build:
+      context: ..            # the repository root: the image also builds ../frontend
+      dockerfile: online/Dockerfile
+    image: mediq-online
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "127.0.0.1:3100:3100"
+    read_only: true          # nothing is written to disk
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]

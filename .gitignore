@@ -1,0 +1,25 @@
+node_modules
+dist
+dist-standalone
+server/data
+.env
+.DS_Store
+
+# site secrets / data / builds (never in Git)
+.env
+.env.*
+!.env.example
+**/config.json
+!frontend/public/config.json
+*.bak
+fixrr.sql
+*.zip
+release/
+kiosk/release/
+online/release/
+docs/archive/
+docs/videos/
+*.pptx
+*.log
+.claude/
+.impeccable/

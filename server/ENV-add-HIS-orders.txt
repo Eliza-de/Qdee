@@ -1,0 +1,10 @@
+﻿# เพิ่มใน server\.env (ไฟล์เดิมของเครื่อง ห้ามเขียนทับ) -- แล้วรีสตาร์ท Qdee (pm2 restart queue-server)
+# ใส่เฉพาะบรรทัดที่ยังไม่มีใน .env ค่าเหล่านี้เท่ากับค่าเริ่มต้นของระบบ ถ้าชื่อใน HIS ตรงกันก็ไม่ต้องใส่ก็ได้
+
+# ---- รายการสั่ง Lab / X-ray / ยา จาก HIS (อ่านอย่างเดียว) ----
+# ต้องมี HIS_QUEUE_ENABLED=true อยู่แล้ว และบัญชีอ่าน HIS มีสิทธิ์ SELECT บน OdrInf (sql_grant_odrinf_his_reader_BITHIS.sql)
+HIS_ORDER_TABLE=[BITHIS].[dbo].[OdrInf]
+HIS_ORDER_LAB_DEP=LAB
+HIS_ORDER_XRAY_DEP=XRAY
+HIS_ORDER_PHA_DEP=PHA
+HIS_ORDER_INTERVAL=10

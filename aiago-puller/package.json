@@ -1,0 +1,9 @@
+{
+  "name": "qdee-aiago-puller",
+  "version": "1.0.0",
+  "description": "Runs on the AIA-GO side: pulls the public queue feed from a hospital's Server Q and writes it into AIA-GO (schema MediQ)",
+  "type": "module",
+  "main": "pull.js",
+  "scripts": { "start": "node pull.js" },
+  "dependencies": { "mssql": "^12.7.10" }
+}

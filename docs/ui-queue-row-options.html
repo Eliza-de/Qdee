@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qdee — 10 แบบรายการคิวรอเรียก (ข้อมูลจำลอง)</title>
+<style>
+:root[data-theme="light"] {
+  --bg: #f2f6f8; --panel: #ffffff; --tint: #eef4f7; --line: rgba(15,42,61,.12); --line-strong: rgba(15,42,61,.30);
+  --text: #0f2a3d; --muted: #4b6070; --accent: #0b6b8f; --on-accent: #fff; --ok: #0f7a4f; --warn: #a2500b; --danger: #c2261d;
+  --lab: #1558b0; --xr: #6a31c9; --rx: #9a5208; --shadow: 0 1px 2px rgba(15,42,61,.06), 0 6px 18px -12px rgba(15,42,61,.25);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #0c1820; --panel: #13232e; --tint: #1a2d3a; --line: rgba(231,239,244,.12); --line-strong: rgba(231,239,244,.30);
+  --text: #e7eff4; --muted: #a3b5c1; --accent: #5cc3e8; --on-accent: #08202c; --ok: #4ad19a; --warn: #f0b45a; --danger: #ff8a80;
+  --lab: #7db4ff; --xr: #c2a3ff; --rx: #f0b45a; --shadow: none;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 'IBM Plex Sans Thai', 'Leelawadee UI', 'Tahoma', system-ui, sans-serif; }
+.num, .tnum { font-variant-numeric: tabular-nums; }
+.top { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 10px 20px; background: var(--accent); color: var(--on-accent); }
+.top h1 { margin: 0; font-size: 17px; font-weight: 700; }
+.top .grow { flex: 1; }
+.top button { font: inherit; font-weight: 600; padding: 6px 14px; border-radius: 999px; border: 1.5px solid currentColor; background: transparent; color: inherit; cursor: pointer; }
+.top button:hover { background: rgba(255,255,255,.18); }
+.top button:focus-visible, .pick:focus-visible, .rchip:focus-visible, select:focus-visible, .xbtn:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 70%, #fff); outline-offset: 2px; }
+.chosen { font-weight: 700; }
+main { max-width: 1500px; margin: 0 auto; padding: 24px 20px 80px; display: flex; flex-direction: column; gap: 44px; }
+section.v { background: transparent; }
+.vh { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 12px; }
+.vh h2 { margin: 0; font-size: 21px; font-weight: 700; }
+.vh p { margin: 0; color: var(--muted); flex: 1 1 360px; max-width: 70ch; }
+.pick { font: inherit; font-weight: 700; padding: 7px 18px; border-radius: 10px; border: 2px solid var(--accent); background: var(--panel); color: var(--accent); cursor: pointer; }
+.pick:hover { background: var(--tint); }
+.pick[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.stage { background: var(--bg); }
+
+/* shared bits */
+.bd { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px 0 6px; border-radius: 6px; font-size: 12.5px; font-weight: 700; white-space: nowrap; border: 1.5px solid currentColor; background: color-mix(in srgb, currentColor 11%, var(--panel)); }
+.bd svg { width: 15px; height: 15px; flex: none; }
+.bd.lab { color: var(--lab); } .bd.xray { color: var(--xr); } .bd.rx { color: var(--rx); }
+.ico { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+select { font: inherit; font-size: 14px; color: var(--text); background: var(--panel); border: 1.5px solid var(--line-strong); border-radius: 8px; padding: 6px 8px; min-width: 0; }
+.xbtn { display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 9px; border: 1.5px solid var(--line-strong); background: var(--panel); color: var(--muted); cursor: pointer; flex: none; }
+.xbtn:hover { color: var(--danger); border-color: var(--danger); }
+.late { color: var(--danger); }
+.mut { color: var(--muted); }
+.grp { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted); white-space: nowrap; }
+.prio { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--warn) 16%, var(--panel)); color: var(--warn); border: 1px solid currentColor; white-space: nowrap; }
+.nm { font-weight: 600; }
+.ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+/* 1 ledger */
+.t1 { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; box-shadow: var(--shadow); }
+.t1 th { text-align: left; font-size: 12.5px; font-weight: 700; color: var(--muted); background: var(--tint); padding: 8px 10px; border-bottom: 1px solid var(--line-strong); white-space: nowrap; }
+.t1 td { padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.t1 tr:nth-child(even) td { background: color-mix(in srgb, var(--tint) 55%, var(--panel)); }
+.t1 tr:hover td { background: var(--tint); }
+.t1 .n { font-size: 19px; font-weight: 700; }
+.t1 .yes { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: color-mix(in srgb, currentColor 14%, var(--panel)); border: 1.5px solid currentColor; }
+.t1 .no { color: var(--line-strong); }
+
+/* 2 ticket stub */
+.g2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(520px, 100%), 1fr)); gap: 12px; }
+.c2 { display: grid; grid-template-columns: 112px 1fr; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+.c2 .stub { display: grid; place-items: center; align-content: center; gap: 2px; padding: 12px 8px; background: color-mix(in srgb, var(--accent) 12%, var(--panel)); border-right: 2px dashed var(--line-strong); }
+.c2 .stub b { font-size: 32px; line-height: 1; letter-spacing: -.5px; }
+.c2 .stub small { color: var(--muted); font-size: 12px; }
+.c2 .body { padding: 10px 14px; display: grid; gap: 6px; min-width: 0; }
+.c2 .r1 { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.c2 .r2 { display: flex; gap: 8px; align-items: center; }
+.c2 .r2 select { flex: 1; }
+
+/* 3 two tier */
+.g3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(520px, 100%), 1fr)); gap: 10px; }
+.c3 { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 14px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; box-shadow: var(--shadow); }
+.c3 .num3 { grid-row: 1 / 3; font-size: 28px; font-weight: 700; min-width: 66px; }
+.c3 .nm3 { font-size: 17px; font-weight: 700; }
+.c3 .meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
+.c3 .act { grid-column: 3; grid-row: 1 / 3; display: flex; gap: 8px; align-items: center; }
+
+/* 4 heat */
+.l4 { display: flex; flex-direction: column; gap: 6px; }
+.r4 { position: relative; display: grid; grid-template-columns: 64px minmax(0, 1.4fr) auto 96px 190px 38px; gap: 12px; align-items: center; padding: 10px 14px 26px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.r4 .n { font-size: 22px; font-weight: 700; }
+.r4 .meter { position: absolute; left: 14px; right: 14px; bottom: 7px; height: 4px; border-radius: 2px; background: var(--tint); overflow: hidden; }
+.r4 .meter i { display: block; height: 100%; border-radius: 2px; }
+.r4 .w { text-align: right; font-size: 19px; font-weight: 700; }
+.r4 .w small { display: block; font-size: 11.5px; font-weight: 400; color: var(--muted); }
+
+/* 5 tiles */
+.g5 { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.c5 { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--panel); border: 1.5px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+.c5.is-late { border-color: color-mix(in srgb, var(--danger) 60%, var(--line)); }
+.c5 .big { font-size: 40px; line-height: 1; font-weight: 700; letter-spacing: -1px; }
+.c5 .top5 { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.c5 .xs { width: 30px; height: 30px; border-radius: 8px; }
+.c5 .bds { display: flex; gap: 5px; flex-wrap: wrap; min-height: 24px; }
+.c5 .wt5 { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--muted); }
+.c5 .wt5 b { font-size: 17px; color: var(--text); }
+.c5 .wt5 b.late { color: var(--danger); }
+
+/* 6 name first */
+.l6 { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+.r6 { display: grid; grid-template-columns: 1fr auto auto auto; gap: 8px 16px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.r6:last-child { border-bottom: 0; }
+.r6:hover { background: var(--tint); }
+.r6 .nm6 { font-size: 20px; font-weight: 700; line-height: 1.2; }
+.r6 .sub6 { display: flex; gap: 10px; align-items: center; color: var(--muted); font-size: 13.5px; margin-top: 3px; flex-wrap: wrap; }
+.r6 .pill6 { display: inline-block; min-width: 54px; text-align: center; padding: 1px 9px; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 15px; }
+.r6 .bds { display: flex; gap: 5px; }
+
+/* 7 order lanes */
+.h7, .r7 { display: grid; grid-template-columns: 62px minmax(0, 1.3fr) repeat(3, 62px) 92px 190px 38px; gap: 10px; align-items: center; }
+.h7 { padding: 0 14px 6px; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.h7 span { text-align: center; } .h7 span:nth-child(1), .h7 span:nth-child(2) { text-align: left; }
+.r7 { padding: 8px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 6px; }
+.r7 .n { font-size: 21px; font-weight: 700; }
+.lane { display: grid; place-items: center; height: 40px; border-radius: 9px; }
+.lane.on { color: var(--c); border: 1.5px solid currentColor; background: color-mix(in srgb, currentColor 13%, var(--panel)); }
+.lane.on svg { width: 22px; height: 22px; }
+.lane.off { border: 1.5px dashed var(--line-strong); color: var(--line-strong); font-size: 14px; }
+.lane.lab { --c: var(--lab); } .lane.xray { --c: var(--xr); } .lane.rx { --c: var(--rx); }
+
+/* 8 dense */
+.l8 { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.r8 { display: grid; grid-template-columns: 30px 58px minmax(0, 1fr) 150px 84px 64px 140px 32px; gap: 8px; align-items: center; height: 36px; padding: 0 10px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.r8:hover { background: var(--tint); }
+.r8 .n { font-weight: 700; font-size: 15px; }
+.r8 select { padding: 2px 6px; font-size: 13px; height: 28px; }
+.r8 .xbtn { width: 28px; height: 28px; border-radius: 7px; }
+.r8 .mini { display: flex; gap: 3px; }
+.r8 .mini span { display: grid; place-items: center; width: 24px; height: 22px; border-radius: 5px; border: 1.5px solid currentColor; background: color-mix(in srgb, currentColor 12%, var(--panel)); }
+.r8 .mini svg { width: 14px; height: 14px; }
+.mini .lab { color: var(--lab); } .mini .xray { color: var(--xr); } .mini .rx { color: var(--rx); }
+
+/* 9 agenda */
+.l9 { display: flex; flex-direction: column; }
+.r9 { display: grid; grid-template-columns: 64px 18px 1fr; gap: 0 12px; }
+.r9 .tm { text-align: right; padding-top: 14px; font-weight: 700; font-size: 15px; }
+.r9 .tm small { display: block; font-weight: 400; color: var(--muted); font-size: 11.5px; }
+.r9 .rail { position: relative; }
+.r9 .rail::before { content: ''; position: absolute; left: 8px; top: 0; bottom: 0; width: 2px; background: var(--line-strong); }
+.r9 .rail i { position: absolute; left: 2px; top: 18px; width: 14px; height: 14px; border-radius: 50%; background: var(--panel); border: 3px solid var(--accent); }
+.r9 .rail i.late { border-color: var(--danger); }
+.r9 .card9 { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 6px 0; padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+.r9 .card9 .n { font-size: 22px; font-weight: 700; min-width: 58px; }
+.r9 .card9 .info { flex: 1 1 220px; min-width: 0; }
+.r9 .card9 .act { display: flex; gap: 8px; align-items: center; }
+
+/* 10 room chips */
+.g10 { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(460px, 100%), 1fr)); gap: 12px; }
+.c10 { display: grid; gap: 10px; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+.c10 .hd { display: flex; align-items: center; gap: 10px; }
+.c10 .hd .n { font-size: 26px; font-weight: 700; min-width: 62px; }
+.c10 .hd .info { flex: 1; min-width: 0; }
+.c10 .ch { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.c10 .ch > span { font-size: 12.5px; color: var(--muted); margin-right: 2px; }
+.rchip { font: inherit; font-size: 13.5px; font-weight: 600; padding: 6px 12px; min-height: 36px; border-radius: 999px; border: 1.5px solid var(--line-strong); background: var(--panel); color: var(--text); cursor: pointer; }
+.rchip:hover { border-color: var(--accent); color: var(--accent); }
+.rchip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.rchip:disabled { opacity: .45; cursor: not-allowed; }
+.callbtn { font: inherit; font-weight: 700; padding: 0 14px; height: 36px; border-radius: 9px; border: 0; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+@media (max-width: 900px) { .r4, .r7, .r8 { grid-template-columns: 1fr 1fr; } .h7 { display: none; } }
+@media (prefers-reduced-motion: no-preference) { .c2, .c3, .c5, .c10, .r4, .r7 { transition: border-color .15s ease-out; } .c2:hover, .c3:hover, .c5:hover, .c10:hover, .r4:hover, .r7:hover { border-color: var(--accent); } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-lab" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 18l-5-9V3M7.5 14h9"/></symbol>
+  <symbol id="i-xray" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M12 7.5v9M9 10.5h6M9.5 13.5h5"/></symbol>
+  <symbol id="i-rx" viewBox="0 0 24 24"><path d="M10.5 20.5 3.5 13.5a4.95 4.95 0 0 1 7-7l7 7a4.95 4.95 0 0 1-7 7ZM8.5 8.5l7 7"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+</svg>
+
+<div class="top">
+  <h1>Qdee · 10 แบบรายการคิวรอเรียก</h1>
+  <span>ข้อมูลจำลอง ไม่ใช่ข้อมูลผู้ป่วยจริง</span>
+  <span class="grow"></span>
+  <span class="chosen" id="chosen">ยังไม่ได้เลือก</span>
+  <button id="theme" type="button">โหมดมืด / สว่าง</button>
+</div>
+
+<main id="main"></main>
+
+<script>
+const P = [
+  { n: 'M1',  name: 'นางสาว สมหญิง ใจดี',          hn: '58 5845',  vn: '1715', grp: 'อายุรกรรมทั่วไป ชั้น 2', reg: '05:37', wait: '10:29', min: 629, lab: 1, xray: 1, rx: 1, prio: '' },
+  { n: 'M2',  name: 'นาย ธีระเดช เอื้ออารีย์',       hn: '66 1439',  vn: '998',  grp: 'อายุรกรรมทั่วไป ชั้น 2', reg: '06:17', wait: '09:49', min: 589, lab: 1, xray: 0, rx: 1, prio: 'สูงอายุ' },
+  { n: 'M4',  name: 'นาง กาญจนา วงศ์สวัสดิ์',        hn: '51 5137',  vn: '425',  grp: 'อายุรกรรมทั่วไป ชั้น 2', reg: '07:02', wait: '09:04', min: 544, lab: 0, xray: 0, rx: 1, prio: '' },
+  { n: 'M5',  name: 'นาย ประเสริฐ ศรีสุวรรณพงษ์พัฒนา', hn: '69 7044', vn: '910',  grp: 'อายุรกรรมทั่วไป ชั้น 2', reg: '07:03', wait: '03:12', min: 192, lab: 0, xray: 1, rx: 0, prio: '' },
+  { n: 'M6',  name: 'นาง ศิริพร มั่นคง',            hn: '63 8499',  vn: '929',  grp: 'อายุรกรรมทั่วไป ชั้น 2', reg: '07:10', wait: '01:05', min: 65,  lab: 0, xray: 0, rx: 0, prio: '' },
+  { n: 'M7',  name: 'เด็กชาย ภูมิ รักษ์ไทย',        hn: '64 31654', vn: '1510', grp: 'อายุรกรรมทั่วไป ชั้น 2', reg: '07:20', wait: '00:34', min: 34,  lab: 1, xray: 0, rx: 0, prio: 'ผู้พิการ' }
+];
+const ROOMS = ['ห้องตรวจ 1', 'ห้องตรวจ 2', 'ห้องตรวจ 10'];
+const ic = (id) => `<svg class="ico" aria-hidden="true"><use href="#i-${id}"/></svg>`;
+const bd = (k, p) => ({ lab: p.lab ? `<span class="bd lab">${ic('lab')}Lab รอ</span>` : '', xray: p.xray ? `<span class="bd xray">${ic('xray')}X-ray รอ</span>` : '', rx: p.rx ? `<span class="bd rx">${ic('rx')}มียา</span>` : '' }[k]);
+const bds = (p) => ['lab', 'xray', 'rx'].map(k => bd(k, p)).join('');
+const sel = () => `<select aria-label="เลือกห้อง"><option>— เลือกห้อง —</option>${ROOMS.map(r => `<option>${r}</option>`).join('')}</select>`;
+const xb = () => `<button class="xbtn" type="button" aria-label="ยกเลิกคิว">${ic('x')}</button>`;
+const late = (p) => p.min >= 240;
+const prio = (p) => p.prio ? `<span class="prio">${p.prio}</span>` : '';
+const none = (p) => !p.lab && !p.xray && !p.rx;
+
+const V = [];
+
+V.push({ t: 'ตารางทะเบียน (Ledger)', d: 'แถวเรียงเป็นคอลัมน์ ตรงทุกแถว สายตาไล่ลงมาอ่านค่าเดียวกันได้ทันที ช่อง Lab / X-ray / ยา แยกคอลัมน์ มี = ไอคอนสีในกรอบ ไม่มี = ขีด เหมาะกับคิวเกิน 100 คิว',
+  r: () => `<table class="t1"><thead><tr><th>#</th><th>คิว</th><th>ชื่อ · HN · VN</th><th>Lab</th><th>X-ray</th><th>ยา</th><th>ลงทะเบียน</th><th>รอมา</th><th>ห้อง</th><th></th></tr></thead><tbody>${P.map((p, i) => `<tr><td class="mut tnum">${i + 1}</td><td class="n tnum">${p.n}</td><td><div class="nm">${p.name} ${prio(p)}</div><div class="mut tnum" style="font-size:13px">HN ${p.hn} · VN ${p.vn}</div></td>${[['lab', 'lab'], ['xray', 'xray'], ['rx', 'rx']].map(([k, c]) => `<td>${p[k] ? `<span class="yes bd ${c}" style="padding:0;height:26px;width:26px;justify-content:center">${ic(k)}</span>` : '<span class="no">—</span>'}</td>`).join('')}<td class="tnum mut">${p.reg}</td><td class="tnum ${late(p) ? 'late' : ''}"><b>${p.wait}</b></td><td>${sel()}</td><td>${xb()}</td></tr>`).join('')}</tbody></table>` });
+
+V.push({ t: 'ตั๋วคิว (Ticket stub)', d: 'ซ้ายคือเลขคิวขนาดใหญ่เหมือนก้อนตั๋วที่ฉีกได้ คั่นด้วยเส้นประ ขวาเป็นรายละเอียดของคนนั้น อ่านปุ๊บรู้ทันทีว่า "ใบนี้ของใคร"',
+  r: () => `<div class="g2">${P.map(p => `<article class="c2"><div class="stub"><b class="tnum">${p.n}</b><small>ลงทะเบียน ${p.reg}</small></div><div class="body"><div class="r1"><span class="nm">${p.name}</span>${prio(p)}</div><div class="mut tnum" style="font-size:13px">HN ${p.hn} · VN ${p.vn} · รอมา <b class="${late(p) ? 'late' : ''}" style="color:inherit">${p.wait}</b></div><div class="r1" style="min-height:24px">${bds(p) || '<span class="mut" style="font-size:13px">ไม่มีรายการสั่ง</span>'}</div><div class="r2">${sel()}${xb()}</div></div></article>`).join('')}</div>` });
+
+V.push({ t: 'การ์ดสองชั้น (ปรับจากของเดิม)', d: 'เลขคิวใหญ่ซ้าย ชื่อเป็นหัวเรื่อง บรรทัดรองเป็น HN/VN/เวลา ป้ายอยู่ท้ายชื่อ ปุ่มจัดการอยู่ขวา โครงใกล้ของเดิมที่สุด เปลี่ยนน้อยที่สุด',
+  r: () => `<div class="g3">${P.map(p => `<article class="c3"><b class="num3 tnum">${p.n}</b><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="nm3">${p.name}</span>${prio(p)}</div><div class="act">${sel()}${xb()}</div><div class="meta"><span class="tnum">HN ${p.hn} · VN ${p.vn}</span><span class="tnum">รอ <b class="${late(p) ? 'late' : ''}" style="color:inherit">${p.wait}</b></span>${bds(p)}</div></article>`).join('')}</div>` });
+
+V.push({ t: 'แถบความรอ (Wait meter)', d: 'เวลารอเป็นพระเอก ตัวเลขใหญ่ด้านขวา และเส้นสั้น-ยาวใต้แถวบอกว่ารอนานแค่ไหน (เขียว → เหลือง → แดง) ใช้ตัดสินใจเรียกคนที่รอนานก่อนได้ทันที',
+  r: () => `<div class="l4">${P.map(p => { const w = Math.min(100, p.min / 240 * 100); const c = p.min >= 240 ? 'var(--danger)' : p.min >= 120 ? 'var(--warn)' : 'var(--ok)'; return `<article class="r4"><b class="n tnum">${p.n}</b><div style="min-width:0"><div class="nm ell">${p.name}</div><div class="mut tnum" style="font-size:13px">HN ${p.hn} · VN ${p.vn}</div></div><div style="display:flex;gap:5px">${bds(p)}</div><div class="w tnum ${late(p) ? 'late' : ''}">${p.wait}<small>ลงทะเบียน ${p.reg}</small></div>${sel()}${xb()}<div class="meter"><i style="width:${w}%;background:${c}"></i></div></article>`; }).join('')}</div>` });
+
+V.push({ t: 'กระเบื้องเลขคิว (Number tiles)', d: 'เลขคิวใหญ่เป็นตัวหลัก วางเป็นกระเบื้องหลายคอลัมน์ ดูเป็นภาพรวมทั้งห้องได้ในจอเดียว คนที่รอเกิน 4 ชั่วโมงมีกรอบสีแดงทั้งใบ',
+  r: () => `<div class="g5">${P.map(p => `<article class="c5 ${late(p) ? 'is-late' : ''}"><div class="top5"><b class="big tnum">${p.n}</b><button class="xbtn xs" type="button" aria-label="ยกเลิกคิว">${ic('x')}</button></div><div><div class="nm ell">${p.name}</div><div class="mut tnum" style="font-size:12.5px">HN ${p.hn} · VN ${p.vn}</div></div><div class="bds">${bds(p)}</div><div class="wt5"><span>รอมา</span><b class="tnum ${late(p) ? 'late' : ''}">${p.wait}</b></div>${sel()}</article>`).join('')}</div>` });
+
+V.push({ t: 'ชื่อนำ (Name first)', d: 'ชื่อผู้ป่วยเป็นตัวใหญ่สุด เลขคิวเป็นป้ายเล็ก เหมาะกับห้องที่เรียกด้วยชื่อ/สอบถามชื่อบ่อย แถวเป็นเส้นคั่นบางๆ ไม่มีกรอบ อ่านเป็นรายการต่อเนื่อง',
+  r: () => `<div class="l6">${P.map(p => `<article class="r6"><div><div class="nm6">${p.name} ${prio(p)}</div><div class="sub6"><span class="pill6 tnum">${p.n}</span><span class="tnum">HN ${p.hn} · VN ${p.vn}</span><span class="tnum">ลงทะเบียน ${p.reg} · รอมา <b class="${late(p) ? 'late' : ''}" style="color:inherit">${p.wait}</b></span></div></div><div class="bds">${bds(p)}</div>${sel()}${xb()}</article>`).join('')}</div>` });
+
+V.push({ t: 'ช่องรายการสั่ง (Order lanes)', d: 'Lab / X-ray / ยา มีช่องของตัวเองคงที่ทุกแถว "มี" = ช่องสีพร้อมไอคอน "ไม่มี" = ช่องประจางๆ พยาบาลมองลงมาแนวตั้งก็รู้ว่าใครมีอะไร ไม่ต้องอ่านข้อความ แก้ปัญหา "ไม่รู้ว่าคนไหนมีหรือไม่มี" ตรงที่สุด',
+  r: () => `<div class="h7"><span>คิว</span><span>ชื่อ · HN · VN</span><span>Lab</span><span>X-ray</span><span>ยา</span><span>รอมา</span><span>ห้อง</span><span></span></div>${P.map(p => `<article class="r7"><b class="n tnum">${p.n}</b><div style="min-width:0"><div class="nm ell">${p.name}</div><div class="mut tnum" style="font-size:13px">HN ${p.hn} · VN ${p.vn}</div></div>${[['lab', 'lab'], ['xray', 'xray'], ['rx', 'rx']].map(([k, c]) => p[k] ? `<span class="lane on ${c}" title="${c === 'rx' ? 'มียา' : c === 'lab' ? 'Lab' : 'X-ray'}">${ic(k)}</span>` : `<span class="lane off ${c}">—</span>`).join('')}<b class="tnum ${late(p) ? 'late' : ''}" style="font-size:17px">${p.wait}</b>${sel()}${xb()}</article>`).join('')}` });
+
+V.push({ t: 'บรรทัดเดียวแน่น (Dense line)', d: 'สูงแถวละ 36 พิกเซล เห็นได้ 25 คิวต่อหน้าจอ ป้ายเป็นไอคอนจิ๋ว เหมาะช่วงคิวล้นและเรียกถัดไปด้วยคีย์ลัด Space โดยไม่ต้องเลื่อนหน้า',
+  r: () => `<div class="l8">${P.map((p, i) => `<div class="r8"><span class="mut tnum">${i + 1}</span><b class="n tnum">${p.n}</b><span class="ell"><span class="nm">${p.name}</span> <span class="mut tnum" style="font-size:12.5px">HN ${p.hn}</span></span><span class="mini">${p.lab ? `<span class="lab" title="Lab รอ">${ic('lab')}</span>` : ''}${p.xray ? `<span class="xray" title="X-ray รอ">${ic('xray')}</span>` : ''}${p.rx ? `<span class="rx" title="มียา">${ic('rx')}</span>` : ''}</span><span class="tnum mut">ลท. ${p.reg}</span><b class="tnum ${late(p) ? 'late' : ''}">${p.wait}</b>${sel()}<button class="xbtn" type="button" aria-label="ยกเลิกคิว">${ic('x')}</button></div>`).join('')}</div>` });
+
+V.push({ t: 'เส้นเวลา (Agenda)', d: 'เรียงตามเวลาลงทะเบียนเหมือนตารางนัด มีเส้นเวลาด้านซ้าย จุดแดงคือรอเกิน 4 ชั่วโมง อ่านว่า "ใครมาก่อน-หลัง" ได้เป็นธรรมชาติ',
+  r: () => `<div class="l9">${P.map(p => `<article class="r9"><div class="tm tnum">${p.reg}<small>ลงทะเบียน</small></div><div class="rail"><i class="${late(p) ? 'late' : ''}"></i></div><div class="card9"><b class="n tnum">${p.n}</b><div class="info"><div class="nm ell">${p.name} ${prio(p)}</div><div class="mut tnum" style="font-size:13px">HN ${p.hn} · VN ${p.vn} · รอมา <b class="${late(p) ? 'late' : ''}" style="color:inherit">${p.wait}</b></div></div><div style="display:flex;gap:5px;flex-wrap:wrap">${bds(p)}</div><div class="act">${sel()}${xb()}</div></div></article>`).join('')}</div>` });
+
+V.push({ t: 'แตะเลือกห้อง (Room chips)', d: 'เปลี่ยนจาก dropdown เป็นปุ่มห้องให้แตะครั้งเดียวส่งเข้าห้องนั้น (กดปุ่มห้องแล้วเปลี่ยนสีเพื่อดูการทำงาน) เร็วขึ้นหนึ่งขั้นสำหรับโหมด "เลือกห้องเอง เรียกทีละคิว" ปุ่มสูง 36 พิกเซลกดง่ายบนจอสัมผัส',
+  r: () => `<div class="g10">${P.map(p => `<article class="c10"><div class="hd"><b class="n tnum">${p.n}</b><div class="info"><div class="nm ell">${p.name} ${prio(p)}</div><div class="mut tnum" style="font-size:13px">HN ${p.hn} · VN ${p.vn} · รอมา <b class="${late(p) ? 'late' : ''}" style="color:inherit">${p.wait}</b></div></div>${xb()}</div><div style="display:flex;gap:5px;flex-wrap:wrap;min-height:24px">${bds(p) || '<span class="mut" style="font-size:13px">ไม่มีรายการสั่ง</span>'}</div><div class="ch"><span>ส่งไป</span>${ROOMS.map((r, i) => `<button class="rchip" type="button" aria-pressed="false" ${i === 2 && p.min < 60 ? 'disabled' : ''}>${r}</button>`).join('')}</div></article>`).join('')}</div>` });
+
+const main = document.getElementById('main');
+main.innerHTML = V.map((v, i) => `<section class="v" id="v${i + 1}"><div class="vh"><h2>แบบที่ ${i + 1} · ${v.t}</h2><p>${v.d}</p><button class="pick" type="button" data-n="${i + 1}" aria-pressed="false">เลือกแบบนี้</button></div><div class="stage">${v.r()}</div></section>`).join('');
+
+const chosen = document.getElementById('chosen');
+function mark (n) { document.querySelectorAll('.pick').forEach(b => { const on = b.dataset.n === String(n); b.setAttribute('aria-pressed', on); b.textContent = on ? '✓ เลือกแล้ว' : 'เลือกแบบนี้'; }); chosen.textContent = n ? `เลือกแบบที่ ${n} · ${V[n - 1].t}` : 'ยังไม่ได้เลือก'; try { localStorage.setItem('qdee-row-pick', n || ''); } catch (e) {} }
+main.addEventListener('click', (e) => {
+  const b = e.target.closest('.pick'); if (b) return mark(b.dataset.n);
+  const c = e.target.closest('.rchip'); if (c && !c.disabled) { c.closest('.ch').querySelectorAll('.rchip').forEach(x => x.setAttribute('aria-pressed', x === c ? 'true' : 'false')); }
+});
+try { const s = localStorage.getItem('qdee-row-pick'); if (s) mark(Number(s)); } catch (e) {}
+document.getElementById('theme').addEventListener('click', () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark'; });
+</script>
+</body>
+</html>

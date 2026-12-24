@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<title>Qdee</title>
+<style>
+  * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+  body { margin: 0; padding: 26px; background: linear-gradient(135deg, #1e3a5f, #0f172a); color: #fff; min-height: 100vh; overflow-y: auto; }
+  h2 { margin: 0 0 6px; color: #60a5fa; font-size: 20px; }
+  p { margin: 0 0 16px; color: #94a3b8; font-size: 13px; }
+  label { display: block; margin-bottom: 6px; color: #93c5fd; font-size: 14px; }
+  input, select { width: 100%; padding: 11px; font-size: 15px; border: 2px solid #3b82f6; border-radius: 8px; background: rgba(59, 130, 246, .15); color: #fff; margin-bottom: 14px; }
+  select option { color: #000; }
+  button { width: 100%; padding: 12px; font-size: 15px; font-weight: bold; background: linear-gradient(135deg, #3b82f6, #2563eb); border: 0; border-radius: 8px; color: #fff; cursor: pointer; }
+</style>
+</head>
+<body>
+  <h2>ตั้งค่า Qdee</h2>
+  <p>ใส่ที่อยู่เซิร์ฟเวอร์และเลือกหน้าที่ของเครื่องนี้ (ครั้งเดียว)</p>
+  <label>เครื่องนี้เป็น</label>
+  <select id="role">
+    <option value="display">จอแสดงคิว (เต็มจอ)</option>
+    <option value="kiosk">ตู้ลงทะเบียน (เต็มจอ)</option>
+    <option value="call">โปรแกรมเรียกคิว</option>
+  </select>
+  <label>ที่อยู่เซิร์ฟเวอร์</label>
+  <input id="url" value="http://localhost:3000" />
+  <button id="go">บันทึกและเริ่ม</button>
+<script>
+  const paths = { display: '/display', kiosk: '/kiosk', call: '/staff' }
+  const go = () => {
+    const role = document.getElementById('role').value
+    const base = document.getElementById('url').value.trim().replace(/\/+$/, '')
+    if (base) window.mediq.saveSetup(role, base + paths[role])
+  }
+  document.getElementById('go').onclick = go
+  document.getElementById('url').addEventListener('keydown', e => { if (e.key === 'Enter') go() })
+</script>
+</body>
+</html>

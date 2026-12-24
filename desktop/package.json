@@ -1,0 +1,8 @@
+{
+  "name": "mediq-station",
+  "version": "1.1.0",
+  "description": "Qdee station app: queue display, registration kiosk and the call window (Electron)",
+  "main": "main.js",
+  "author": "Qdee",
+  "license": "UNLICENSED"
+}

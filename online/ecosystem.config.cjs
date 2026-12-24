@@ -1,0 +1,2 @@
+// PM2: pm2 start ecosystem.config.cjs && pm2 save && pm2 startup   (settings come from .env in this folder)
+module.exports = { apps: [{ name: 'track-online', script: 'src/index.js', cwd: __dirname, env: { NODE_ENV: 'production', HOST: '127.0.0.1', PORT: '3100', TRUST_PROXY: '1', ONLINE_PUBLIC_DIST: require('path').join(__dirname, 'track') }, max_memory_restart: '600M', autorestart: true, restart_delay: 3000, time: true }] }
