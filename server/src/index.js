@@ -519,6 +519,7 @@ app.post('/api/printers/:id/jobs/:jobId/complete', wrap((req, res) => {
 }))
 
 app.get('/api/staff/printing', guard(['queue.call', 'master.manage']), (req, res) => res.json(withAgents(printing.adminView(printerOnline))))
+app.get('/api/staff/his-routing', guard(['queue.call', 'master.manage']), (req, res) => res.json({ routed: hisRouted, routeIpError: hisQueueStatus().routeIpError }))
 app.put('/api/staff/printers/:id', guard('master.manage'), wrap((req, res) => {
   printing.savePrinter(req.params.id, req.body)
   res.json(printing.adminView(printerOnline))
@@ -526,6 +527,12 @@ app.put('/api/staff/printers/:id', guard('master.manage'), wrap((req, res) => {
 app.delete('/api/staff/printers/:id', guard('master.manage'), wrap((req, res) => {
   printing.removePrinter(req.params.id)
   res.json(printing.adminView(printerOnline))
+}))
+// "where would this queue print?": the same choice the server makes for a queue of the HIS, with the saved rules (nothing is printed)
+app.post('/api/staff/printing/test', guard('master.manage'), wrap((req, res) => {
+  const { trigger = 'NRS', station = '', uid = '', ip = '', zone = '', group = '', locationId = '' } = req.body || {}
+  const { printer, via } = printing.printerForHisVia({ ip, zone, group, forcedId: process.env.HIS_QUEUE_PRINTER, trigger, stationPrinterId: stationQueueId(station), userPrinterId: getUserPrinters()[String(uid).toUpperCase()], locationPrinterId: locationId ? locations.getLocation(String(locationId))?.printerId : locations.printerIdForUid(uid) })
+  res.json({ printerId: printer?.id || null, printerName: printer?.name || null, online: printer ? printerOnline(printer.id) : false, via })
 }))
 app.put('/api/staff/printing/routing', guard('master.manage'), wrap((req, res) => {
   printing.saveRouting(req.body)
@@ -570,17 +577,32 @@ app.put('/api/staff/departments/:id', guard('master.manage'), wrap((req, res) =>
   res.json(d)
 }))
 // Patient groups, zones and which counter serves which (read: public, write: staff)
-app.get('/api/routing', (req, res) => res.json(routing.routingConfig()))
+// rev = a stamp of the setup (zones, groups, destinations, rooms). A page sends back the rev it loaded: when somebody else saved in between, the save is refused
+// (409, code 'stale') instead of writing the page's old copy over the newer one. A caller that sends no rev is not checked. Opening / closing a room does not change it.
+const setupRev = () => crypto.createHash('sha1').update(JSON.stringify([routing.setupOf(), store.DEPARTMENTS.map(d => [d.id, d.counters])])).digest('hex').slice(0, 16)
+const routingView = () => ({ ...routing.routingConfig(), rev: setupRev() })
+function checkRev (rev) {
+  if (rev !== undefined && rev !== setupRev()) throw Object.assign(store.httpError(409, 'มีคนบันทึกการตั้งค่านี้จากอีกเครื่องหลังจากที่คุณเปิดหน้านี้ จึงยังไม่บันทึก เพื่อไม่ให้ทับของใหม่'), { code: 'stale' })
+}
+app.get('/api/routing', (req, res) => res.json(routingView()))
 app.put('/api/staff/routing', guard('master.manage'), wrap((req, res) => {
-  const r = routing.saveRouting(req.body || {}, store.getDept, store.DEPARTMENTS, stationZones())
+  const { rev, regCounters, ...input } = req.body || {}
+  checkRev(rev)
+  // the desks of medical records are edited on the same page as its floors: one request, so a refused setup leaves both as they were
+  const reg = Array.isArray(regCounters) ? store.getDept(store.REG_ID) : null
+  const before = reg && [...reg.counters]
+  if (reg) store.saveDepartment(reg.id, { counters: regCounters })
+  try { routing.saveRouting(input, store.getDept, store.DEPARTMENTS, stationZones()) } catch (e) { if (reg) store.saveDepartment(reg.id, { counters: before }); throw e }
   io.emit('departments:update')
   io.to('staff').emit('staff:update')
-  res.json(r)
+  res.json(routingView())
 }))
 // The room master: every room of every department in one place, which zones use it (one room may serve several zones), and which rooms are open today.
-//   body: { rooms: { GEN: ['ห้องตรวจ 1', ...] }, renames: [{ d, from, to }], zones: { GEN: { 'ห้องตรวจ 1': ['A', 'B'] } } }  (a department that is not named is left as it is)
+//   body: { rooms: { GEN: ['ห้องตรวจ 1', ...] }, renames: [{ d, from, to }], zones: { GEN: { 'ห้องตรวจ 1': ['A', 'B'] } },
+//           patientGroups: { GEN: { 'ห้องตรวจ 1': 'CSH' } }, rev }  (a department that is not named is left as it is)
 app.put('/api/staff/rooms', guard('master.manage'), wrap((req, res) => {
-  const { rooms = {}, renames = [], zones = {} } = req.body || {}
+  const { rooms = {}, renames = [], zones = {}, patientGroups = {} } = req.body || {}
+  checkRev(req.body?.rev)
   const clean = (v) => String(v ?? '').trim().slice(0, 40)
   for (const r of renames) {
     const d = store.getDept(String(r?.d || '').toUpperCase())
@@ -609,6 +631,13 @@ app.put('/api/staff/rooms', guard('master.manage'), wrap((req, res) => {
       if (list.length > 1) (cfg.counterZones[deptId] ||= {})[room] = list
     }
   }
+  // the patient group of a room ('' = every group): it only calls tickets of that group
+  for (const [deptId, map] of Object.entries(patientGroups)) {
+    const d = store.getDept(deptId)
+    if (!d) throw store.httpError(404, `ไม่พบแผนก ${deptId}`)
+    const mine = Object.fromEntries(Object.entries(map || {}).filter(([room, id]) => id && d.counters.includes(room)))
+    if (Object.keys(mine).length) cfg.counterGroup[deptId] = mine; else delete cfg.counterGroup[deptId]
+  }
   // service groups (the floor / group of cashier desks, pharmacy rooms, lab, x-ray): areas = { PHA: [{ id, name, floor, rooms: [...] }] }, replaces the department's groups
   for (const [deptId, list] of Object.entries(req.body?.areas || {})) {
     const d = store.getDept(deptId)
@@ -624,7 +653,7 @@ app.put('/api/staff/rooms', guard('master.manage'), wrap((req, res) => {
   io.emit('departments:update')
   io.to('staff').emit('staff:update')
   auth.audit(req.user.id, 'rooms.saved', { departments: Object.keys(rooms), ip: printing.clientIp(req) })
-  res.json({ departments: store.DEPARTMENTS, routing: saved })
+  res.json({ departments: store.DEPARTMENTS, routing: { ...saved, rev: setupRev() } })
 }))
 // open / close a room for today (and the days after, until it is changed): a closed room takes no calls and is not counted as a place to wait for
 app.put('/api/staff/rooms/open', guard('doctor.assign', req => req.body?.departmentId), wrap((req, res) => {
@@ -1303,6 +1332,26 @@ app.delete('/api/staff/locations/:id', guard('master.manage'), wrap((req, res) =
 }))
 // the HIS users that registered today (for binding a printer to each kiosk user)
 app.get('/api/staff/his-users', guard('master.manage'), wrap(async (req, res) => res.json({ users: await listUsers() })))
+function savePrinterBindings (body) {
+  const prn = body?.printers // station -> printer (optional: left as it is when not sent)
+  if (prn !== undefined) {
+    if (!prn || typeof prn !== 'object') throw store.httpError(400, 'ข้อมูลจุดพิมพ์ไม่ถูกต้อง')
+    for (const [code, v] of Object.entries(prn)) for (const id of (typeof v === 'object' && v ? [v.queue, v.guide] : [v])) if (id && !printing.getPrinter(id)) throw store.httpError(400, `ไม่พบเครื่องพิมพ์ ${id} (หน่วยงาน ${code})`)
+    saveStationPrinters(prn)
+  }
+  const upr = body?.userPrinters // HIS user -> printer (optional)
+  if (upr !== undefined) {
+    if (!upr || typeof upr !== 'object') throw store.httpError(400, 'ข้อมูลจุดพิมพ์ของผู้ใช้ไม่ถูกต้อง')
+    for (const [uid, id] of Object.entries(upr)) if (id && !printing.getPrinter(id)) throw store.httpError(400, `ไม่พบเครื่องพิมพ์ ${id} (ผู้ใช้ ${uid})`)
+    saveUserPrinters(upr)
+  }
+}
+// the same bindings without touching the station mapping (page บัตรพิมพ์ที่ไหน)
+app.put('/api/staff/his-printers', guard('master.manage'), wrap((req, res) => {
+  savePrinterBindings(req.body)
+  auth.audit(req.user.id, 'his-printers.saved', { stations: Object.keys(getStationPrinters()).length, users: Object.keys(getUserPrinters()).length })
+  res.json({ stationPrinters: getStationPrinters(), userPrinters: getUserPrinters() })
+}))
 app.put('/api/staff/his-stations', guard('master.manage'), wrap((req, res) => {
   const map = req.body?.map
   if (!map || typeof map !== 'object') throw store.httpError(400, 'ข้อมูลไม่ถูกต้อง')
@@ -1316,18 +1365,7 @@ app.put('/api/staff/his-stations', guard('master.manage'), wrap((req, res) => {
   }
   // an empty list over a saved one stops every HIS queue: only when the page says the admin confirmed it
   if (!Object.keys(map).length && Object.keys(pendingStationMap()?.map || getStationMap()).length && req.body?.confirmEmpty !== true) throw store.httpError(409, 'ไม่ได้เลือกหน่วยงานใดเลย การบันทึกจะล้างการจับคู่เดิมทั้งหมด (ยกเลิกแล้ว ยังไม่ได้เปลี่ยนอะไร)')
-  const prn = req.body?.printers // station -> printer (optional: left as it is when not sent)
-  if (prn !== undefined) {
-    if (!prn || typeof prn !== 'object') throw store.httpError(400, 'ข้อมูลจุดพิมพ์ไม่ถูกต้อง')
-    for (const [code, v] of Object.entries(prn)) for (const id of (typeof v === 'object' && v ? [v.queue, v.guide] : [v])) if (id && !printing.getPrinter(id)) throw store.httpError(400, `ไม่พบเครื่องพิมพ์ ${id} (หน่วยงาน ${code})`)
-    saveStationPrinters(prn)
-  }
-  const upr = req.body?.userPrinters // HIS user -> printer (optional)
-  if (upr !== undefined) {
-    if (!upr || typeof upr !== 'object') throw store.httpError(400, 'ข้อมูลจุดพิมพ์ของผู้ใช้ไม่ถูกต้อง')
-    for (const [uid, id] of Object.entries(upr)) if (id && !printing.getPrinter(id)) throw store.httpError(400, `ไม่พบเครื่องพิมพ์ ${id} (ผู้ใช้ ${uid})`)
-    saveUserPrinters(upr)
-  }
+  savePrinterBindings(req.body)
   const { map: saved, at } = scheduleStationMap(map) // used a minute from now
   auth.audit(req.user.id, 'his-stations.saved', { stations: Object.keys(saved).length, ...(at ? { effectiveAt: new Date(at).toISOString() } : {}) })
   res.json({ ok: true, saved: Object.keys(saved).length, pendingAt: at, now: Date.now() })
@@ -1399,7 +1437,7 @@ if (isBuilt('patient')) app.get(/^\/(?!api|socket\.io|_apps).*/, pageOf('patient
 
 app.use('/api', (req, res) => res.status(404).json({ error: `เซิร์ฟเวอร์นี้ไม่มีบริการ ${req.method} ${req.originalUrl.split('?')[0]} (ยังเป็นรุ่นเก่า? ลงไฟล์อัปเดตล่าสุดแล้วรีสตาร์ท)` }))
 app.use((err, req, res, next) => {
-  res.status(err.status || 500).json({ error: err.message || 'Server error' })
+  res.status(err.status || 500).json({ error: err.message || 'Server error', ...(typeof err.code === 'string' && err.status ? { code: err.code } : {}) })
 })
 
 server.listen(PORT, () => console.log(`🏥 Queue API running on http://localhost:${PORT}`))
@@ -1432,7 +1470,6 @@ function printGuideJob (p, { ip, station, uid, hn, patientName, slip }, reason =
   return job
 }
 const hisRouted = [] // the last HIS tickets: { at, number, zone, ip, printerId, via } (via: ip = the issuing computer's printer, zone, forced, main, none)
-app.get('/api/staff/his-routing', guard(['queue.call', 'master.manage']), (req, res) => res.json({ routed: hisRouted, routeIpError: hisQueueStatus().routeIpError }))
 
 // Tickets issued automatically from registrations in the hospital system (HIS_QUEUE_ENABLED=true; read-only on the HIS side)
 store.setReservePlan(reserveEveries) // the numbers kept for the queues of a right (mode เว้นเลขคิว)
@@ -1528,7 +1565,7 @@ setInterval(async () => {
     // Qdee looks in the HIS itself for the visits it could not judge when the nurse sent them (HIS was unreachable then, or the drugs were keyed a little later)
     if (featureOn('drugAuto')) {
       for (const t of store.drugWaiting().filter(x => x.drugKnown !== 'has' && Date.now() - (drugLooked.get(x.code) || 0) > 20_000).slice(0, 5)) {
-        drugLooked.set(x.code, Date.now())
+        drugLooked.set(t.code, Date.now())
         const look = await drugOrdersOf(t.code, t.hn)
         if (!look) continue
         if (!look.has) { const done = store.drugReceived({ code: t.code, hasDrug: false }); done.forEach(d => broadcast('created', d)); auth.audit('system', 'queue.drugAuto', { number: t.number, code: t.code, drug: 'none' }) }

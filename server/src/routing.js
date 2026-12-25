@@ -31,6 +31,7 @@ const DEFAULTS = () => ({
   counterZones: {},
   closed: {},
   closedZone: {},
+  closedAt: {}, // { GEN: { 'ห้องตรวจ 3': ms } }: when it was closed for everybody
   counterGroup: {},
   counterStation: {},
   areas: {},
@@ -52,6 +53,8 @@ export async function initRouting (store) {
 }
 
 export const routingConfig = () => data
+// the setup alone, without what changes during a normal day (rooms opened / closed): what a settings page edits
+export const setupOf = () => { const { closed, closedZone, closedAt, ...setup } = data; return setup }
 export const groupName = (id) => data.groups.find(g => g.id === id)?.name || ''
 export const zoneName = (id) => data.zones.find(z => z.id === id)?.name || ''
 
@@ -87,7 +90,7 @@ function dropEmpty () {
 }
 // zone = '' : open / close the room everywhere. zone = 'A' : only for that zone (the other zones of the room keep what they had).
 export function setRoomOpen (departmentId, counter, open, zone = '') {
-  data.closed ||= {}; data.closedZone ||= {}
+  data.closed ||= {}; data.closedZone ||= {}; data.closedAt ||= {}
   const list = data.closed[departmentId] || []
   if (!zone) {
     if (open) {
@@ -106,6 +109,8 @@ export function setRoomOpen (departmentId, counter, open, zone = '') {
     } else zs[zone] = [...new Set([...(zs[zone] || []), counter])]
   }
   dropEmpty()
+  if (data.closed[departmentId]?.includes(counter)) (data.closedAt[departmentId] ||= {})[counter] ??= Date.now()
+  else if (data.closedAt[departmentId]) delete data.closedAt[departmentId][counter]
   storage?.touch()
 }
 
@@ -177,6 +182,7 @@ export function forgetDepartment (id) {
   delete data.counterZones?.[id]
   delete data.closed?.[id]
   delete data.closedZone?.[id]
+  delete data.closedAt?.[id]
   delete data.counterGroup[id]
   delete data.counterStation?.[id]
   delete data.areas[id]
@@ -187,7 +193,7 @@ export function forgetDepartment (id) {
 // a room was renamed: everything of the setup that names it follows
 export function renameRoom (departmentId, from, to) {
   const move = (m) => { const o = m?.[departmentId]; if (o && from in o) { o[to] = o[from]; delete o[from] } }
-  ;[data.counterZone, data.counterZones, data.counterGroup, data.counterStation].forEach(move)
+  ;[data.counterZone, data.counterZones, data.counterGroup, data.counterStation, data.closedAt].forEach(move)
   if (data.closed?.[departmentId]) data.closed[departmentId] = data.closed[departmentId].map(c => (c === from ? to : c))
   for (const z of Object.keys(data.closedZone?.[departmentId] || {})) data.closedZone[departmentId][z] = data.closedZone[departmentId][z].map(c => (c === from ? to : c))
   for (const a of data.areas[departmentId] || []) a.counters = a.counters.map(c => (c === from ? to : c))
@@ -196,7 +202,7 @@ export function renameRoom (departmentId, from, to) {
 // the rooms of a department are now exactly these: a room that is gone leaves every list (a service area left with no room goes too)
 export function pruneRooms (departmentId, counters) {
   const keep = (m) => { const o = m?.[departmentId]; if (!o) return; for (const c of Object.keys(o)) if (!counters.includes(c)) delete o[c]; if (!Object.keys(o).length) delete m[departmentId] }
-  ;[data.counterZone, data.counterZones, data.counterGroup, data.counterStation].forEach(keep)
+  ;[data.counterZone, data.counterZones, data.counterGroup, data.counterStation, data.closedAt].forEach(keep)
   if (data.closed?.[departmentId]) { data.closed[departmentId] = data.closed[departmentId].filter(c => counters.includes(c)); if (!data.closed[departmentId].length) delete data.closed[departmentId] }
   for (const z of Object.keys(data.closedZone?.[departmentId] || {})) data.closedZone[departmentId][z] = data.closedZone[departmentId][z].filter(c => counters.includes(c))
   dropEmpty()
@@ -382,7 +388,8 @@ export function saveRouting (input, getDept, departments = [], extraZones = []) 
     if (Object.keys(to).length) map.push({ zone: m.zone, group, areas: to })
   }
 
-  data = { groups, zones, departmentZone, counterZone, counterZones, closed, closedZone, counterGroup, counterStation, areas, map }
+  const closedAt = Object.fromEntries(Object.entries(closed).map(([d, list]) => [d, Object.fromEntries(list.filter(c => data.closedAt?.[d]?.[c]).map(c => [c, data.closedAt[d][c]]))]))
+  data = { groups, zones, departmentZone, counterZone, counterZones, closed, closedZone, closedAt, counterGroup, counterStation, areas, map }
   storage?.touch()
   return data
 }
