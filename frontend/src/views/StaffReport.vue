@@ -117,7 +117,6 @@ function downloadCsv () {
 
 <template>
   <SettingsFrame>
-    <template #lead>รายการคิวทุก Step ตามช่วงวันที่และแผนก พร้อมเวลารอ เวลาบริการ และเวลารวมตั้งแต่รับบัตรจนรับยา (ข้อมูลย้อนหลังเริ่มเก็บตั้งแต่เปิดใช้ส่วนนี้)</template>
     <p v-if="!authed" class="warn">ต้องเข้าสู่ระบบเจ้าหน้าที่ก่อน <router-link to="/staff">เข้าสู่ระบบ</router-link> (รายงานมีชื่อและ HN ผู้ป่วย)</p>
 
     <section v-if="data && !filtersOpen" class="filters-line glass">
@@ -143,7 +142,7 @@ function downloadCsv () {
         <button class="btn primary go" :disabled="busy || !authed" @click="load">แสดงรายงาน</button>
       </div>
     </section>
-    <p v-if="err" class="warn">⚠ {{ err }}</p>
+    <p v-if="err" class="warn" role="alert">{{ err }}</p>
 
     <template v-if="data">
       <section class="tiles">
@@ -155,7 +154,7 @@ function downloadCsv () {
       </section>
 
       <nav class="rtabs" role="tablist">
-        <button v-for="t in tabs" :key="t.id" type="button" class="rtab" :class="{ on: rtab === t.id }" role="tab" @click="rtab = t.id">{{ t.label }}</button>
+        <button v-for="t in tabs" :key="t.id" type="button" class="rtab" :class="{ on: rtab === t.id }" role="tab" :aria-selected="rtab === t.id" @click="rtab = t.id">{{ t.label }}</button>
       </nav>
 
       <section v-if="pha && rtab === 'pharmacy'" class="glass block pha-rep">
@@ -364,7 +363,7 @@ function downloadCsv () {
 .tile small { font-size: 12.5px; }
 .two { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; margin-bottom: 12px; align-items: start; }
 .block { padding: 12px 14px; margin-bottom: 12px; }
-.two .block { margin-bottom: 0; }
+.two .block { margin-bottom: 0; min-width: 0; overflow-x: auto; }
 .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
 .scroll { overflow: auto; max-height: calc(100vh - 300px); min-height: 220px; -webkit-overflow-scrolling: touch; }
 table { width: 100%; border-collapse: collapse; font-size: 13.5px; }

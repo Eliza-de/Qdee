@@ -61,7 +61,7 @@ async function request (method, url, body) {
   if (data === null && res.status >= 500) throw offlineError() // not our API talking (a proxy's own error page)
   if (res.status >= 502 && res.status <= 504) throw offlineError()
   if (res.status === 401 && staffKey()) clearSession() // expired or revoked
-  if (!res.ok) throw new Error((data && data.error) || `เกิดข้อผิดพลาด (HTTP ${res.status} ${String(path).split('?')[0]})`)
+  if (!res.ok) throw Object.assign(new Error((data && data.error) || `เกิดข้อผิดพลาด (HTTP ${res.status} ${String(url).split('?')[0]})`), { status: res.status, code: data?.code })
   return data || {}
 }
 
@@ -106,6 +106,8 @@ export const api = {
   hisStations: () => request('GET', '/staff/his-stations'),
   saveHisStations: (map, printers, userPrinters, confirmEmpty) => request('PUT', '/staff/his-stations', { map, ...(confirmEmpty ? { confirmEmpty: true } : {}), ...(printers ? { printers } : {}), ...(userPrinters ? { userPrinters } : {}) }),
   hisUsers: () => request('GET', '/staff/his-users'),
+  saveHisPrinters: (printers, userPrinters) => request('PUT', '/staff/his-printers', { printers, userPrinters }),
+  testPrintRules: (body) => request('POST', '/staff/printing/test', body),
   onlineSync: () => request('GET', '/staff/online-sync'),
   trackTheme: () => request('GET', '/staff/track-theme'),
   saveTrackTheme: (theme) => request('PUT', '/staff/track-theme', { theme }),

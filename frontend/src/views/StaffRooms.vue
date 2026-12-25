@@ -24,13 +24,12 @@ onMounted(async () => { loadRoomNames();
 
 <template>
   <SettingsFrame>
-    <template #lead>แต่ละห้องมีลิงก์ของตัวเอง เปิดครั้งเดียวแล้ว Bookmark ไว้ หรือพิมพ์ QR ไปติดหน้าห้อง — หน้าจอจะล็อกอยู่ที่ห้องนั้น ไม่ต้องเลือกซ้ำ</template>
     <template #actions>
-      <button class="btn" @click="print">🖨 พิมพ์</button>
+      <button type="button" class="btn" @click="print">พิมพ์ทั้งหมด</button>
     </template>
 
     <section v-for="d in depts" :key="d.id" class="dept glass" :style="{ '--c': d.color }">
-      <div class="section-title">{{ d.icon }} {{ d.name }} · {{ d.counters.length }} จุดบริการ</div>
+      <h2>{{ d.name }} {{ d.counters.length }} จุด</h2>
       <div class="rooms">
         <router-link v-for="(c, i) in d.counters" :key="c" :to="link(d, i)" class="room">
           <img v-if="qrs[d.id + i]" :src="qrs[d.id + i]" :alt="'QR ' + c" />
@@ -43,9 +42,10 @@ onMounted(async () => { loadRoomNames();
 </template>
 
 <style scoped>
-.dept { padding: 20px; margin-bottom: 16px; border-top: 3px solid var(--c); break-inside: avoid; }
+.dept { break-inside: avoid; }
+h2 { margin: 0; font-size: 17px; line-height: 1.4; }
 .rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 12px; }
-.room { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px; border-radius: 12px; background: rgba(255,255,255,.04); text-align: center; color: var(--text); text-decoration: none; }
+.room { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px; border-radius: 12px; background: var(--tint); text-align: center; color: var(--text); text-decoration: none; }
 .room:hover { background: color-mix(in srgb, var(--c) 14%, transparent); }
 .room img { width: 120px; height: 120px; border-radius: 8px; background: #fff; }
 .room .mono { font-size: 12px; }

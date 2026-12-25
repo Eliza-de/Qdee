@@ -2,8 +2,10 @@
 // The admin sets how the patients' queue-tracking page looks and what it shows: one look for every patient of this hospital (the hospital's /track page and
 // the online site). Everything is edited as a DRAFT: only the preview (the phone on the right) changes. Nothing reaches the patients until "ส่งออกจริง"
 // is pressed, which saves it all in one go (the online site gets it with the next sending of today's visits, a few seconds).
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { api } from '../api.js'
+import { notify } from '../toast.js'
+import { keepDraft } from '../unsaved.js'
 import { TRACK_THEMES, TRACK_STYLES, TRACK_SHOW, TRACK_BLOCKS, DEFAULT_ORDER, DEFAULT_ITEMS, orderOf, showOf } from '../trackTheme.js'
 
 const clone = (x) => JSON.parse(JSON.stringify(x))
@@ -13,7 +15,6 @@ const draft = ref(blank()) // what is being edited (shown in the preview)
 const rates = ref([0.8, 0.9, 1, 1.15, 1.3, 1.45])
 const loaded = ref(false)
 const busy = ref(false)
-const msg = ref('')
 const SECS = [{ id: 'look', label: '📱 รูปแบบและสี' }, { id: 'show', label: '☑ สิ่งที่แสดง' }, { id: 'items', label: '😊 ความพึงพอใจ' }, { id: 'order', label: '↕ ลำดับบล็อก' }, { id: 'voice', label: '🔊 เสียงพูด' }]
 const sec = ref('look') // which part of the look is being edited (the preview on the right always shows all of it)
 const dirty = computed(() => JSON.stringify(draft.value) !== JSON.stringify(saved.value))
@@ -26,22 +27,21 @@ function take (r) {
   saved.value = clone(s); draft.value = clone(s)
 }
 onMounted(async () => {
-  try { const r = await api.trackTheme(); if (r.voiceRates?.length) rates.value = r.voiceRates; take(r); loaded.value = true } catch (e) { msg.value = '⚠ ' + e.message }
-  window.addEventListener('beforeunload', warn)
+  try { const r = await api.trackTheme(); if (r.voiceRates?.length) rates.value = r.voiceRates; take(r); loaded.value = true } catch (e) { notify('⚠ ' + e.message) }
 })
-onBeforeUnmount(() => window.removeEventListener('beforeunload', warn))
-function warn (e) { if (dirty.value) { e.preventDefault(); e.returnValue = '' } } // closing the page with a draft that was not sent out
 
 async function publish () {
   if (!dirty.value || busy.value) return
-  busy.value = true; msg.value = ''
+  busy.value = true
   try {
     const d = draft.value
     take(await api.saveTrackAll({ theme: d.theme, style: d.style, voiceRate: d.voiceRate, show: d.show, order: d.order, items: d.items }))
-    msg.value = '✔ ส่งออกแล้ว คนไข้จะเห็นแบบนี้ (หน้าออนไลน์เปลี่ยนภายในไม่กี่วินาที)'
-  } catch (e) { msg.value = '⚠ ส่งออกไม่สำเร็จ: ' + e.message } finally { busy.value = false }
+    notify('ส่งแล้ว ผู้ป่วยเห็นแบบใหม่ภายในไม่กี่วินาที')
+    return true
+  } catch (e) { notify('⚠ ส่งไม่สำเร็จ: ' + e.message); return false } finally { busy.value = false }
 }
-function discard () { draft.value = clone(saved.value); msg.value = 'ยกเลิกการแก้ไขแล้ว กลับเป็นแบบที่คนไข้เห็นอยู่' }
+function discard () { draft.value = clone(saved.value) }
+keepDraft({ name: 'หน้าคิวบนมือถือ ผู้ป่วยยังเห็นแบบเดิม', saveLabel: 'ส่งให้ผู้ป่วยเห็น', dirty: () => loaded.value && dirty.value, save: publish, discard })
 
 // ---- the order of the blocks: drag a row (or a block of the preview) to a new place; ▲▼ for a touch screen. A block stays in its own part (inside the ticket card / below it)
 const blockOf = (id) => TRACK_BLOCKS.find(b => b.id === id)
@@ -91,15 +91,6 @@ const pickRate = (r) => { listen(r); draft.value.voiceRate = r }
 
 <template>
   <section class="glass block">
-    <div class="bar" :class="{ dirty }" role="status">
-      <span v-if="dirty">✏ <b>แก้ไขอยู่ (ยังไม่ได้ส่งออก)</b> คนไข้ยังเห็นแบบเดิม ดูตัวอย่างโทรศัพท์ทางขวาก่อน แล้วกดส่งออก</span>
-      <span v-else-if="loaded">✔ ตรงกับที่คนไข้เห็นอยู่ แก้ได้ที่ด้านล่าง การแก้จะแสดงในตัวอย่างก่อน ยังไม่ส่งออกจริง</span>
-      <span class="grow"></span>
-      <button type="button" class="btn ghost sm" :disabled="!dirty || busy" @click="discard">↩ ยกเลิกการแก้</button>
-      <button type="button" class="btn primary" :disabled="!dirty || busy" @click="publish">{{ busy ? 'กำลังส่งออก…' : '📤 ส่งออกจริง' }}</button>
-    </div>
-    <p v-if="msg" class="small">{{ msg }}</p>
-
     <div class="layout">
       <div class="controls">
         <nav class="subtabs" role="tablist">
@@ -110,7 +101,7 @@ const pickRate = (r) => { listen(r); draft.value.voiceRate = r }
         <p class="muted small">หน้าตาของหน้าติดตามคิวบนมือถือคนไข้ ทั้งหน้าออนไลน์และหน้า /track ในโรงพยาบาล</p>
         <div class="s-list" role="radiogroup" aria-label="รูปแบบหน้าติดตามคิว">
           <button v-for="st in TRACK_STYLES" :key="st.id" type="button" role="radio" :aria-checked="draft.style === st.id" class="s-item" :class="{ on: draft.style === st.id }" @click="draft.style = st.id">
-            <span class="s-mock" :class="'m-' + st.id"><i class="m-bar"></i><i class="m-hero"><b>A006</b></i><i class="m-line"></i><i class="m-line short"></i></span>
+            <span class="s-mock" :class="'m-' + st.id" :style="themeVars"><i class="m-bar"></i><i class="m-hero"><b>A006</b></i><i class="m-line"></i><i class="m-line short"></i></span>
             <span class="s-txt"><b>{{ st.letter }} · {{ st.name }}</b><small>{{ st.note }}</small></span>
           </button>
         </div>
@@ -248,6 +239,7 @@ const pickRate = (r) => { listen(r); draft.value.voiceRate = r }
 .sh-opt { display: flex; gap: 10px; align-items: center; min-height: 40px; font-size: 14.5px; cursor: pointer; }
 .sh-opt input { width: 18px; height: 18px; flex: none; }
 .sh-phone { flex: 0 0 270px; max-width: 100%; border: 2px solid var(--line-strong); border-radius: 22px; background: var(--panel-solid, #fff); padding: 0 0 10px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; font-size: 12.5px; }
+.s-mock, .sh-phone { --on-accent: #fff; } /* the pictures are light in the dark theme too: the page as patients get it */
 .ph-bar { background: var(--accent); color: var(--on-accent, #fff); padding: 8px 12px; font-weight: 600; }
 .ph-num { text-align: center; padding: 4px 8px; display: flex; flex-direction: column; } .ph-num b { font-size: 34px; letter-spacing: .02em; color: var(--accent); }
 .ph-box { margin: 0 10px; padding: 6px 8px; border-radius: 8px; background: var(--tint); border: 1px solid var(--line); }
@@ -257,9 +249,6 @@ const pickRate = (r) => { listen(r); draft.value.voiceRate = r }
 .r-item { min-height: 44px; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--tint); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
 .r-item.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 600; }
 
-.bar { position: sticky; top: 8px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; margin-bottom: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-solid, var(--tint)); box-shadow: 0 4px 14px -8px rgba(0,0,0,.35); }
-.bar.dirty { border-color: #f59e0b; background: color-mix(in srgb, #f59e0b 14%, var(--panel-solid, #fff)); }
-.bar .grow { flex: 1; }
 .layout { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
 .controls { flex: 1 1 360px; min-width: 0; }
 .preview { flex: 0 0 290px; position: sticky; top: 84px; max-width: 100%; }

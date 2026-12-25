@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import { socket, me, loadMe, can, api, PAGE_VERSION } from './api.js'
 import { appUrl } from './config.js'
 import { prefs, applyPrefs, ACCENTS, hospitalColor, t } from './prefs.js'
-import { SETTINGS, STEPS, ICONS, groupSettings } from './settingsMenu.js'
+import { allowed, pageOf, ICONS } from './settingsMenu.js'
 import ConfirmDialog from './components/ConfirmDialog.vue'
 
 const props = defineProps({ app: { type: String, default: 'patient' } })
@@ -67,28 +67,16 @@ const links = [
 ]
 // a signed-in ordinary staff member (not admin / supervisor) only needs the staff page and the dashboard
 const shownLinks = computed(() => (me.user?.role === 'staff' ? links.filter(l => l.app === 'staff' || l.app === 'dashboard') : links))
-// the settings menu (after the dashboard): the list lives in settingsMenu.js, shared with the settings pages' own side list
-const settingsItems = computed(() => (me.user ? SETTINGS.filter(i => !i.perm || can(i.perm)) : []))
-const settingsGroups = computed(() => groupSettings(settingsItems.value))
-const settingsOpen = ref(false)
-// the panel is wider than the button, so it is placed under the button but kept inside the window
-const settingsBtn = ref(null)
-const panelPos = ref({})
-function toggleSettings () {
-  settingsOpen.value = !settingsOpen.value
-  if (!settingsOpen.value || !settingsBtn.value) return
-  const r = settingsBtn.value.getBoundingClientRect()
-  // the settings list opens flush left, under the top bar (the same list as the rail on the settings pages)
-  panelPos.value = { top: '64px', left: '8px', width: `${Math.min(280, window.innerWidth - 16)}px` }
-}
-const onKey = (e) => { if (e.key === 'Escape') { settingsOpen.value = false; prefsOpen.value = false } }
+// the settings (after the dashboard): one link to the first page this person may open; the whole list is beside every settings page (settingsMenu.js)
+const firstSetting = computed(() => (me.user ? allowed(can)[0]?.path : ''))
+const onKey = (e) => { if (e.key === 'Escape') prefsOpen.value = false }
 onMounted(() => document.addEventListener('keydown', onKey))
 onUnmounted(() => document.removeEventListener('keydown', onKey))
-const settingsActive = computed(() => SETTINGS.some(i => route.path.startsWith(i.path)))
-const closeSettings = (e) => { if (!e.target.closest?.('.settings')) settingsOpen.value = false; if (!e.target.closest?.('.prefs')) { prefsOpen.value = false; verOpen.value = false } }
+const settingsActive = computed(() => props.app === 'staff' && !!pageOf(route.path))
+const closeSettings = (e) => { if (!e.target.closest?.('.prefs')) { prefsOpen.value = false; verOpen.value = false } }
 onMounted(() => document.addEventListener('click', closeSettings))
 onUnmounted(() => document.removeEventListener('click', closeSettings))
-const isHere = (l) => l.app === props.app && (l.app !== 'patient' || route.path.startsWith('/track'))
+const isHere = (l) => l.app === props.app && !settingsActive.value && (l.app !== 'patient' || route.path.startsWith('/track'))
 </script>
 
 <template>
@@ -101,18 +89,8 @@ const isHere = (l) => l.app === props.app && (l.app !== 'patient' || route.path.
     </component>
     <nav v-if="showMenu">
       <a v-for="l in shownLinks" :key="l.app" :href="appUrl(l.app, l.path)" :class="{ 'router-link-active': isHere(l) }">{{ t(l.label) }}</a>
-      <div v-if="settingsItems.length" class="settings">
-        <button ref="settingsBtn" type="button" :class="{ 'router-link-active': settingsActive || settingsOpen }" :aria-expanded="settingsOpen" @click="toggleSettings">{{ t('⚙ ตั้งค่า') }}</button>
-        <div v-if="settingsOpen" class="menu spanel" :style="panelPos" role="navigation" :aria-label="t('ตั้งค่า')">
-          <section v-for="g in settingsGroups" :key="g.name" class="sgroup">
-            <h3 class="mgroup"><span v-if="STEPS[g.name]" class="stp" aria-hidden="true">{{ STEPS[g.name] }}</span>{{ t(g.name) }}</h3>
-            <a v-for="i in g.items" :key="i.path" :href="appUrl('staff', i.path)" class="sitem" :class="{ 'router-link-active': route.path.startsWith(i.path) }">
-              <svg class="sico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path :d="ICONS[i.icon]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              <b>{{ t(i.label) }}</b>
-            </a>
-          </section>
-        </div>
-      </div>
+      <router-link v-if="firstSetting && app === 'staff'" :to="firstSetting" class="setlink" :class="{ 'router-link-active': settingsActive }"><svg class="sico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path :d="ICONS.sliders" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>{{ t('ตั้งค่า') }}</router-link>
+      <a v-else-if="firstSetting" :href="appUrl('staff', firstSetting)" class="setlink">{{ t('ตั้งค่า') }}</a>
     </nav>
     <span class="prefs">
       <button v-if="dressable" type="button" class="pbtn" :title="t('ภาษา')" @click="prefs.lang = prefs.lang === 'th' ? 'en' : 'th'">{{ prefs.lang === 'th' ? 'TH' : 'EN' }}</button>
@@ -142,7 +120,7 @@ const isHere = (l) => l.app === props.app && (l.app !== 'patient' || route.path.
     </span>
   </header>
   <router-view v-slot="{ Component }">
-    <transition name="fade" mode="out-in"><component :is="Component" /></transition>
+    <transition :name="settingsActive ? 'none' : 'fade'" mode="out-in"><component :is="Component" /></transition>
   </router-view>
   <div v-if="stale && !unattended" class="newver" role="status">
     <span>{{ t('มีเวอร์ชันใหม่แล้ว') }} <b class="mono">{{ serverVersion }}</b> — {{ t('กดอัปเดตเพื่อใช้งานต่อ') }}</span>
@@ -159,7 +137,7 @@ const isHere = (l) => l.app === props.app && (l.app !== 'patient' || route.path.
   border-bottom: 1px solid var(--line);
 }
 /* the top bar is filled with the hospital colour: everything in it takes the bar's own text colour */
-.topbar .brand, .topbar .bth, .topbar .status, .topbar nav a, .topbar .settings > button, .topbar .pbtn { color: var(--topbar-fg, var(--text)); }
+.topbar .brand, .topbar .bth, .topbar .status, .topbar nav a, .topbar .pbtn { color: var(--topbar-fg, var(--text)); }
 .topbar .bth, .topbar .status { opacity: .85; }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-family: var(--display); font-weight: 700; font-size: 21px; }
 .brand b { color: inherit; }
@@ -171,10 +149,6 @@ const isHere = (l) => l.app === props.app && (l.app !== 'patient' || route.path.
   background: var(--topbar-fg, #fff);
 }
 nav { display: flex; gap: 4px; flex: 1; overflow-x: auto; scrollbar-width: none; align-items: center; }
-.settings { position: relative; }
-.settings > button { color: var(--muted); padding: 8px 12px; border-radius: 10px; white-space: nowrap; font-size: 14.5px; background: none; border: 0; cursor: pointer; font-family: inherit; }
-.settings > button:hover { color: var(--text); background: rgba(255,255,255,.04); }
-.topbar .settings > button.router-link-active { color: var(--topbar-bg, var(--text)); background: var(--topbar-fg, var(--accent)); font-weight: 600; }
 .prefs { position: relative; display: flex; gap: 4px; align-items: center; }
 .pbtn { background: none; border: 1.5px solid color-mix(in srgb, var(--topbar-fg, #fff) 55%, transparent); color: var(--text); border-radius: 10px; min-width: 40px; height: 40px; padding: 0 12px; cursor: pointer; font-size: 13px; font-family: inherit; display: inline-grid; place-items: center; }
 .pbtn.moon { padding: 0; width: 40px; }
@@ -195,38 +169,21 @@ nav { display: flex; gap: 4px; flex: 1; overflow-x: auto; scrollbar-width: none;
 .prow .sw { width: 24px; height: 24px; padding: 0; border-radius: 50%; }
 .prow .sw.hosp { color: #fff; font-size: 11px; font-weight: 700; }
 .menu { position: fixed; z-index: 40; margin-top: 6px; padding: 6px; display: flex; flex-direction: column; min-width: 230px; background: var(--panel-solid, #0f1b2d); border: 1px solid var(--line-strong, #345); border-radius: 12px; box-shadow: 0 14px 40px rgba(0,0,0,.4); }
-.menu a { padding: 8px 12px; border-radius: 8px; color: var(--text) !important; }
-.menu a:hover { background: var(--tint) !important; }
-.menu a.router-link-active { background: var(--accent) !important; color: var(--on-accent) !important; }
 .pmenu .prow, .pmenu .prow button { color: var(--text); }
 .menu { max-height: calc(100vh - 80px); overflow-y: auto; }
-.mgroup { padding: 10px 12px 4px; font-size: 11px; letter-spacing: .08em; color: var(--muted); opacity: .75; border-top: 1px solid var(--line); margin-top: 4px; }
-.mgroup:first-child { border-top: 0; margin-top: 0; }
-/* the settings panel: groups flow into columns (one column on a phone) */
-.spanel { display: flex; flex-direction: column; gap: 2px; padding: 8px; max-height: calc(100vh - 90px); }
-.sgroup { padding-bottom: 4px; }
-.spanel .mgroup { display: flex; align-items: center; gap: 8px; }
-.stp { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 700; letter-spacing: 0; }
-.spanel .mgroup { margin: 0; border: 0; padding: 8px 10px 6px; font-size: 12px; font-weight: 600; letter-spacing: .04em; opacity: 1; }
-.spanel .sitem { display: flex; gap: 12px; align-items: center; padding: 0 12px; min-height: 44px; border-radius: 10px; }
-.spanel .sitem b { font-weight: 500; font-size: 14.5px; line-height: 1.3; }
-.spanel .sitem.router-link-active b { font-weight: 600; }
-.sico { flex: none; color: var(--accent); }
-.stext { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.stext b { font-weight: 600; font-size: 14.5px; line-height: 1.3; }
-.stext small { font-size: 12.5px; line-height: 1.35; color: var(--muted); }
-.spanel .sitem.router-link-active .sico, .spanel .sitem.router-link-active small { color: var(--on-accent); }
 nav a { color: var(--muted); padding: 8px 12px; border-radius: 10px; white-space: nowrap; font-size: 14.5px; }
 nav a:hover { color: var(--text); background: rgba(255,255,255,.04); }
 .topbar nav a.router-link-active { color: var(--topbar-bg, var(--text)); background: var(--topbar-fg, var(--accent)); font-weight: 600; }
-nav a, .settings > button { border-radius: 8px !important; }
-.topbar nav a:hover, .topbar .settings > button:hover { background: color-mix(in srgb, var(--topbar-fg, #fff) 14%, transparent); color: var(--topbar-fg, var(--text)); }
+nav a { border-radius: 8px !important; }
+.setlink { display: inline-flex; align-items: center; gap: 7px; }
+.topbar nav a:hover { background: color-mix(in srgb, var(--topbar-fg, #fff) 14%, transparent); color: var(--topbar-fg, var(--text)); }
 .status { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); letter-spacing: .1em; }
 @media (max-width: 1280px) { .topbar { padding: 6px 12px; gap: 10px; } nav a { padding: 6px 10px; } }
 @media (max-width: 900px) { .topbar .status { display: none; } nav a { padding: 6px 8px; } }
 @media (max-width: 720px) {
   .topbar { flex-wrap: wrap; gap: 8px 12px; }
   nav { order: 3; flex-basis: 100%; }
+  .setlink { order: -1; } /* a phone shows the first links only: the settings must be among them */
   .status { margin-left: auto; }
 }
 </style>

@@ -2,6 +2,7 @@
 import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
 import { api, socket, me, can, canDept, loadMe, signIn, signOut, staffKey } from '../api.js'
 import { appUrl, serverUrl } from '../config.js'
+import { GROUPS, ICONS, allowed } from '../settingsMenu.js'
 import { applyPrefs } from '../prefs.js'
 
 // The hospital's own start page: sign in first, then only the menus this account may use.
@@ -77,7 +78,7 @@ async function login () {
     password.value = ''
     await loadDepts()
     toStaffPage()
-    if (me.user?.role === 'admin') window.location.replace(appUrl('staff', '/staff/departments'))
+    if (me.user?.role === 'admin') window.location.replace(appUrl('staff', '/staff/room-master/today'))
   } catch (e) { err.value = e.message } finally { busy.value = false }
 }
 async function logout () { await signOut(); username.value = ''; password.value = ''; showPw.value = false }
@@ -88,18 +89,11 @@ const sections = computed(() => {
     { title: 'งานประจำวัน', items: [
       { app: 'staff', to: '/staff', icon: '🩺', title: 'เรียกคิว', desc: 'เรียกคิว เรียกซ้ำ ข้าม และส่งต่อแผนก', show: can('queue.call') },
       { app: 'dashboard', to: '/dashboard', icon: '📈', title: 'แดชบอร์ด', desc: 'ภาพรวมผู้รับบริการ เวลารอ เลือกช่วงวันเวลา Export ได้', show: true },
-      { app: 'staff', to: '/staff/report', icon: '📊', title: 'รายงาน', desc: 'รายละเอียดทีละคิว ดาวน์โหลด CSV', show: can('report.view') },
-      { app: 'staff', to: '/staff/printers', icon: '🖨', title: 'เครื่องพิมพ์บัตรคิว', desc: 'สถานะเครื่องพิมพ์ และพิมพ์ซ้ำ', show: can('master.manage') }
+      ...allowed(can).filter(p => p.group === 'today').map(p => ({ app: 'staff', to: p.path, icon: { open: '🚪', prints: '🖨', report: '📊' }[p.id], title: p.label, desc: p.hint, show: true }))
     ] },
-    { title: 'ตั้งค่าระบบ', items: [
-      { app: 'staff', to: '/staff/departments', icon: '⚙', title: 'แผนกและห้อง', desc: 'ตั้งค่าแผนก จุดบริการ และเส้นทางผู้ป่วย', show: can('master.manage') },
-      { app: 'staff', to: '/staff/routing', icon: '🧭', title: 'กลุ่ม โซน และช่อง', desc: 'ประกันสังคม/เงินสด/ปกส. โซน A B C และช่องการเงิน-ห้องยาแต่ละชั้น', show: can('master.manage') },
-      { app: 'staff', to: '/staff/his-stations', icon: '🏥', title: 'จับคู่หน่วยงาน HIS → โซน', desc: 'หน่วยงานใน HIS ให้คิวไปรันในโซนไหน', show: can('master.manage') },
-      { app: 'staff', to: '/staff/online-sync', icon: '🌐', title: 'เชื่อมต่อ AIA-GO', desc: 'ส่งคิวให้หน้าติดตามออนไลน์ ตั้งเซิร์ฟเวอร์ บัญชี และทดสอบการเชื่อมต่อ', show: can('master.manage') },
-      { app: 'staff', to: '/staff/displays', icon: '📺', title: 'จอเรียกคิว', desc: 'สร้างจอ ตัวเลือก 5 รูปแบบ', show: can('master.manage') },
-      { app: 'staff', to: '/staff/media', icon: '🎬', title: 'สื่อบนจอ', desc: 'โลโก้ ข้อความวิ่ง วิดีโอประชาสัมพันธ์', show: can('master.manage') },
-      { app: 'staff', to: '/staff/users', icon: '👥', title: 'ผู้ใช้และสิทธิ์', desc: 'บัญชีผู้ใช้ และบันทึกการใช้งาน', show: can('users.manage') }
-    ] },
+    // one tile per group of the settings, to its first page; the rest of the group is in the menu there (settingsMenu.js)
+    { title: 'ตั้งค่าระบบ', items: GROUPS.filter(g => g.id !== 'today').map(g => ({ g, pages: allowed(can).filter(p => p.group === g.id) })).filter(x => x.pages.length)
+      .map(({ g, pages }) => ({ app: 'staff', to: pages[0].path, svg: ICONS[g.icon], title: g.name, desc: pages.map(p => p.label).join(' · '), show: true })) },
     { title: 'หน้าสำหรับผู้ป่วยและหน้าจอสาธารณะ', items: [
       { app: 'kiosk', to: '/kiosk', icon: '📝', title: 'ตู้ลงทะเบียน', desc: 'ผู้ป่วยแตะเพื่อรับบัตรคิวลงทะเบียน', show: can('master.manage') },
       { app: 'display', to: '/display', icon: '📺', title: 'จอเรียกคิว (ทีวี)', desc: 'หน้าจอที่ทีวีใช้เปิด', show: can('master.manage') },
@@ -194,7 +188,7 @@ const sections = computed(() => {
         <h2 class="section-title">{{ s.title }}</h2>
         <div class="tiles">
           <a v-for="i in s.items" :key="i.to" :href="appUrl(i.app, i.to)" class="tile glass">
-            <span class="ic">{{ i.icon }}</span>
+            <span class="ic"><svg v-if="i.svg" viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path :d="i.svg" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><template v-else>{{ i.icon }}</template></span>
             <h3>{{ i.title }}</h3>
             <p class="muted">{{ i.desc }}</p>
             <span class="arrow">→</span>

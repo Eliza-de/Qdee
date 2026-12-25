@@ -4,11 +4,12 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import QRCode from 'qrcode'
 import SlipCustom from './SlipCustom.vue'
+import { askConfirm } from '../confirm.js'
+import { keepDraft } from '../unsaved.js'
 import { SLIP_BLOCKS, ALIGNS, defaultSlip, normalizeSlip, autoPlace, blockHeightMm, fitHeight, scaleLayout, isText, isLine, isField, isBox, isExtra, isPicture, nextExtraKey, bottomOf, SLIP_FIELDS, SLIP_WHEN, BARCODE_OF, BARCODE_SYM, BAR_MODULES, GUIDE_KINDS, fieldName, guideSlip } from '../slipLayout.js'
 
 // guide: this editor arranges the printer's GUIDE slip (its own layout and paper: printer.guide, guideW x guideH), not its queue slip
-const props = defineProps({ printer: { type: Object, required: true }, busy: Boolean, disabled: Boolean, org: { type: Object, default: () => ({ th: '', en: '' }) }, guide: Boolean })
-const emit = defineEmits(['save', 'save-all'])
+const props = defineProps({ printer: { type: Object, required: true }, busy: Boolean, disabled: Boolean, org: { type: Object, default: () => ({ th: '', en: '' }) }, guide: Boolean, saver: { type: Function, required: true }, saverAll: { type: Function, required: true } }) // saver(layout, paper) -> false when it did not work
 
 const freeOnly = (x) => { x.free = true; if (props.guide) x.on = true; return x }
 const srcLayout = () => (props.guide ? (props.printer.guide || guideSlip()) : props.printer.slip) // a guide slip never set starts as the hospital's one
@@ -110,16 +111,19 @@ function removeExtra (k) { d.value.blocks = d.value.blocks.filter(b => b.k !== k
 const move = (i, by) => { const j = i + by; if (j < 0 || j >= d.value.blocks.length) return; const a = d.value.blocks; [a[i], a[j]] = [a[j], a[i]]; touch() }
 // the hospital's guide slip as a starting point (80 mm roll): replaces what is arranged now
 const guideKind = ref('mrd')
-function useGuide () {
-  if (!confirm('ใช้แบบ "' + (GUIDE_KINDS.find(g => g[0] === guideKind.value)?.[1] || '') + '" แทนการจัดวางตอนนี้?\nกระดาษจะตั้งเป็นม้วน 80 มม. แล้วปรับ/ลากแต่ละส่วนต่อได้ กด "บันทึก" เมื่อพอใจ')) return
+async function useGuide () {
+  if (!await askConfirm('ใช้แบบ "' + (GUIDE_KINDS.find(g => g[0] === guideKind.value)?.[1] || '') + '" แทนการจัดวางตอนนี้?\nกระดาษจะตั้งเป็นม้วน 80 มม. แล้วปรับ/ลากแต่ละส่วนต่อได้ กด "บันทึก" เมื่อพอใจ')) return
   paperW.value = 80; paperH.value = 0; prev = { w: 80, h: 0 }
   d.value = guideSlip(guideKind.value); sel.value = ''; touch()
 }
 const reset = () => { d.value = freeOnly(props.guide ? guideSlip() : defaultSlip()); d.value.on = true; autoPlace(d.value, widthMm.value, Number(paperH.value) > 0 ? Number(paperH.value) - 5.5 : 0); sel.value = ''; touch() }
 const payload = () => normalizeSlip({ ...d.value, free: true })
 const paper = () => ({ paperW: Math.round(Number(paperW.value)) || 80, paperH: Number(paperH.value) > 0 ? Math.round(Number(paperH.value)) : 0 })
-const save = () => { emit('save', payload(), paper()); dirty.value = false }
-const saveAll = () => { emit('save-all', payload(), paper()); dirty.value = false }
+const store = async (fn) => { const ok = await fn(payload(), paper()); if (ok !== false) dirty.value = false; return ok }
+const save = () => store(props.saver)
+const saveAll = () => store(props.saverAll)
+function discard () { dirty.value = false; paperW.value = Number(srcW()) || 80; paperH.value = Number(srcH()) || 0; prev = { w: paperW.value, h: paperH.value }; d.value = freeOnly(normalizeSlip(srcLayout())); sel.value = ''; autoPlace(d.value, widthMm.value) }
+keepDraft({ name: `${props.guide ? 'ใบนำทาง' : 'บัตรคิว'} ${props.printer.name}`, dirty: () => dirty.value, save, discard })
 </script>
 
 <template>
@@ -141,27 +145,27 @@ const saveAll = () => { emit('save-all', payload(), paper()); dirty.value = fals
       <div class="se-list">
         <div class="se-head muted"><span>พิมพ์</span><span>ส่วน</span><span></span><span>ขนาดตัวอักษร (px)</span><span>หนา</span><span>ชิด</span></div>
         <div v-for="(b, i) in d.blocks" :key="b.k" class="se-row" :class="{ hidden: !b.show, picked: sel === b.k }" @click="sel = b.k">
-          <input type="checkbox" v-model="b.show" :disabled="disabled" title="พิมพ์ส่วนนี้" @change="touch" />
-          <span class="se-name">{{ label(b.k) }}<small v-if="isText(b.k)" class="muted"> · {{ b.text || '(ว่าง)' }}</small></span>
+          <input type="checkbox" v-model="b.show" :disabled="disabled" title="พิมพ์ส่วนนี้" :aria-label="`พิมพ์ ${label(b.k)}`" @change="touch" />
+          <button type="button" class="se-name" :aria-pressed="sel === b.k" @click.stop="sel = b.k">{{ label(b.k) }}<small v-if="isText(b.k)" class="muted"> · {{ b.text || '(ว่าง)' }}</small></button>
           <span><button v-if="isExtra(b.k)" type="button" class="btn ghost sm" :disabled="disabled" title="ลบส่วนนี้" @click.stop="removeExtra(b.k)">✕ ลบ</button></span>
-          <span v-if="isLine(b.k)"><input class="input num" type="number" min="1" max="10" v-model.number="b.size" title="ความหนาของเส้น (px)" :disabled="disabled" @input="touch" /></span>
-          <span v-else-if="isBox(b.k)"><input class="input num" type="number" min="6" max="120" v-model.number="b.size" title="ความสูงของกรอบ (มม.)" :disabled="disabled" @input="touch" /></span>
-          <span v-else-if="b.k !== 'qr'"><input class="input num" type="number" min="6" max="120" v-model.number="b.size" :disabled="disabled" @input="touch" /></span>
+          <span v-if="isLine(b.k)"><input class="input num" type="number" min="1" max="10" v-model.number="b.size" title="ความหนาของเส้น (px)" :aria-label="`ความหนาของ ${label(b.k)}`" :disabled="disabled" @input="touch" /></span>
+          <span v-else-if="isBox(b.k)"><input class="input num" type="number" min="6" max="120" v-model.number="b.size" title="ความสูงของกรอบ (มม.)" :aria-label="`ความสูงของ ${label(b.k)}`" :disabled="disabled" @input="touch" /></span>
+          <span v-else-if="b.k !== 'qr'"><input class="input num" type="number" min="6" max="120" v-model.number="b.size" :aria-label="`ขนาดตัวอักษรของ ${label(b.k)}`" :disabled="disabled" @input="touch" /></span>
           <span v-else class="muted small">ดูด้านล่าง</span>
-          <label v-if="b.k !== 'qr' && !isLine(b.k) && !isBox(b.k) && !isPicture(b)" class="se-b"><input type="checkbox" v-model="b.bold" :disabled="disabled" @change="touch" /></label><span v-else></span>
-          <select v-if="!isLine(b.k) && !isBox(b.k)" class="input" v-model="b.align" :disabled="disabled" @change="touch"><option v-for="a in ALIGNS" :key="a[0]" :value="a[0]">{{ a[1] }}</option></select><span v-else class="muted small">{{ isLine(b.k) ? 'หนา (px)' : 'สูง (มม.)' }}</span>
+          <label v-if="b.k !== 'qr' && !isLine(b.k) && !isBox(b.k) && !isPicture(b)" class="se-b"><input type="checkbox" v-model="b.bold" :aria-label="`ตัวหนา ${label(b.k)}`" :disabled="disabled" @change="touch" /></label><span v-else></span>
+          <select v-if="!isLine(b.k) && !isBox(b.k)" class="input" v-model="b.align" :aria-label="`ชิดด้านของ ${label(b.k)}`" :disabled="disabled" @change="touch"><option v-for="a in ALIGNS" :key="a[0]" :value="a[0]">{{ a[1] }}</option></select><span v-else class="muted small">{{ isLine(b.k) ? 'หนา (px)' : 'สูง (มม.)' }}</span>
         </div>
         <div class="se-add">
           <button type="button" class="btn ghost sm" :disabled="disabled || !nextExtraKey(d, 't')" @click="addExtra('t')">＋ เพิ่มข้อความ</button>
           <button type="button" class="btn ghost sm" :disabled="disabled || !nextExtraKey(d, 'l')" @click="addExtra('l')">＋ เพิ่มเส้นขีด</button>
           <button type="button" class="btn ghost sm" :disabled="disabled || !nextExtraKey(d, 'b')" @click="addExtra('b')">＋ กรอบประทับตรา</button>
           <span class="se-addf">
-            <select class="input" v-model="newField" :disabled="disabled"><option v-for="f in SLIP_FIELDS" :key="f[0]" :value="f[0]">{{ f[1] }}</option></select>
+            <select class="input" v-model="newField" aria-label="ข้อมูลผู้ป่วยที่จะเพิ่ม" :disabled="disabled"><option v-for="f in SLIP_FIELDS" :key="f[0]" :value="f[0]">{{ f[1] }}</option></select>
             <button type="button" class="btn ghost sm" :disabled="disabled || !nextExtraKey(d, 'f')" @click="addExtra('f')">＋ เพิ่มข้อมูลผู้ป่วย</button>
           </span>
           <small class="muted">เพิ่มได้อย่างละ 40 ชิ้น ข้อมูลเดียวกันเพิ่มซ้ำได้ (เช่น ส่วนของเจ้าหน้าที่ด้านล่าง) แล้วลากไปวางในตัวอย่าง</small>
           <span class="se-addf">
-            <select class="input" v-model="guideKind" :disabled="disabled"><option v-for="g in GUIDE_KINDS" :key="g[0]" :value="g[0]">{{ g[1] }}</option></select>
+            <select class="input" v-model="guideKind" aria-label="แบบใบนำทาง" :disabled="disabled"><option v-for="g in GUIDE_KINDS" :key="g[0]" :value="g[0]">{{ g[1] }}</option></select>
             <button type="button" class="btn sm" :disabled="disabled" title="จัดวางตามแบบที่เลือก บนกระดาษม้วน 80 มม." @click="useGuide">📄 ใช้แบบนี้</button>
           </span>
         </div>
@@ -206,10 +210,8 @@ const saveAll = () => { emit('save-all', payload(), paper()); dirty.value = fals
           <label v-if="false">ช่องไฟระหว่างส่วน (px) <input class="input num" type="number" min="0" max="10" v-model.number="d.gap" :disabled="disabled" @input="touch" /></label>
         </div>
         <div class="se-act">
-          <button type="button" class="btn primary sm" :disabled="busy || disabled" @click="save">บันทึก</button>
           <button type="button" class="btn ghost sm" :disabled="busy || disabled" @click="reset">คืนค่าเริ่มต้น</button>
           <button type="button" class="btn ghost sm" :disabled="busy || disabled" @click="saveAll">ใช้แบบนี้กับทุกเครื่องพิมพ์</button>
-          <small v-if="dirty" class="warn">ยังไม่ได้บันทึก</small>
         </div>
       </div>
       <div ref="prevBox" class="se-prev">
@@ -236,7 +238,9 @@ const saveAll = () => { emit('save-all', payload(), paper()); dirty.value = fals
 .se-head { font-size: 12px; padding-bottom: 4px; }
 .se-row { padding: 4px 0; border-top: 1px solid var(--line); }
 .se-row.hidden .se-name { opacity: .5; text-decoration: line-through; }
-.se-name { font-size: 14px; }
+.se-name { min-height: 36px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.se-list { min-width: 0; overflow-x: auto; } .se-prev { min-width: 0; overflow-x: auto; }
+.se-row > input[type=checkbox], .se-b input { width: 18px; height: 18px; }
 .se-mv { display: flex; gap: 4px; }
 .se-b { display: flex; justify-content: center; }
 .num { width: 76px; }
@@ -261,11 +265,12 @@ const saveAll = () => { emit('save-all', payload(), paper()); dirty.value = fals
 .ruler-x span { position: absolute; bottom: 0; transform: translateX(-50%); padding-bottom: 1px; }
 .ruler-y { position: relative; width: 20px; flex: none; font-size: 10px; color: var(--muted); border-right: 1px solid var(--line-strong); }
 .ruler-y span { position: absolute; right: 2px; transform: translateY(-50%); }
-.se-paper { background: #fff; border: 1px solid var(--line-strong); border-radius: 6px; padding: 6px 8px 4px 4px; overflow: visible; max-width: 100%; width: fit-content; }
+.se-paper { --muted: #4b6070; --line-strong: rgba(15, 42, 61, .3); background: #fff; border: 1px solid var(--line-strong); border-radius: 6px; padding: 6px 8px 4px 4px; overflow: visible; max-width: 100%; width: fit-content; }
 @media (max-width: 1100px) {
   .se-grid { grid-template-columns: minmax(0, 1fr); }
   .se-head { display: none; }
   .se-row { grid-template-columns: 30px minmax(0, 1fr) auto; row-gap: 6px; }
   .se-row > :nth-child(n+4) { grid-column: auto; }
 }
+@media (max-width: 600px) { .se-addf { flex-wrap: wrap; } .se-addf .input { max-width: 100%; } }
 </style>
