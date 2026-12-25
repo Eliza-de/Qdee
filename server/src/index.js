@@ -18,7 +18,7 @@ import * as displays from './displays.js'
 import * as media from './media.js'
 import * as printing from './printing.js'
 import { publicTicket } from './publicTicket.js'
-import { GUIDE_ONLY, guideVisitOf, guideSlipFor, markGuidePrinted, startHisQueue, pollOnce, hisQueueEnabled, findHisToday, issueManual, hisQueueStatus, getStationMap, pendingStationMap, scheduleStationMap, ticketCodeForVn, ticketCodeForOcm,listStations, stationZones, getTriggers, saveTriggers, getStationPrinters, stationQueueId, stationGuideId, saveStationPrinters, getUserPrinters, saveUserPrinters, listUsers, doctorTicketCodes, getInsRules, saveInsRules, listInsurances, guideInfo, getInsMode, reserveEveries, getTicketPer, saveTicketPer, vnsOfTicket, hisVnLookup, fillPatientInfo, onPatientInfo, hnsWithId, pollOrders, drugOrdersOf } from './hisQueue.js'
+import { GUIDE_ONLY, guideVisitOf, guideSlipFor, markGuidePrinted, startHisQueue, hisQueueSaved, pollOnce, hisQueueEnabled, findHisToday, issueManual, hisQueueStatus, getStationMap, pendingStationMap, scheduleStationMap, ticketCodeForVn, ticketCodeForOcm,listStations, stationZones, getTriggers, saveTriggers, getStationPrinters, stationQueueId, stationGuideId, saveStationPrinters, getUserPrinters, saveUserPrinters, listUsers, doctorTicketCodes, getInsRules, saveInsRules, listInsurances, guideInfo, getInsMode, reserveEveries, getTicketPer, saveTicketPer, vnsOfTicket, hisVnLookup, fillPatientInfo, onPatientInfo, hnsWithId, pollOrders, drugOrdersOf } from './hisQueue.js'
 import * as onlineSync from './onlineSync.js'
 import * as lookupNorm from './lookupKey.js'
 import * as voice from './voice.js'
@@ -579,7 +579,9 @@ app.put('/api/staff/departments/:id', guard('master.manage'), wrap((req, res) =>
 // Patient groups, zones and which counter serves which (read: public, write: staff)
 // rev = a stamp of the setup (zones, groups, destinations, rooms). A page sends back the rev it loaded: when somebody else saved in between, the save is refused
 // (409, code 'stale') instead of writing the page's old copy over the newer one. A caller that sends no rev is not checked. Opening / closing a room does not change it.
-const setupRev = () => crypto.createHash('sha1').update(JSON.stringify([routing.setupOf(), store.DEPARTMENTS.map(d => [d.id, d.counters])])).digest('hex').slice(0, 16)
+// The order of the keys does not count: it is another one after a restart, and a page that stayed open must not be told that somebody changed something.
+const inOrder = (x) => (Array.isArray(x) ? x.map(inOrder) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map(k => [k, inOrder(x[k])])) : x)
+const setupRev = () => crypto.createHash('sha1').update(JSON.stringify(inOrder([routing.setupOf(), store.DEPARTMENTS.map(d => [d.id, d.counters])]))).digest('hex').slice(0, 16)
 const routingView = () => ({ ...routing.routingConfig(), rev: setupRev() })
 function checkRev (rev) {
   if (rev !== undefined && rev !== setupRev()) throw Object.assign(store.httpError(409, 'มีคนบันทึกการตั้งค่านี้จากอีกเครื่องหลังจากที่คุณเปิดหน้านี้ จึงยังไม่บันทึก เพื่อไม่ให้ทับของใหม่'), { code: 'stale' })
@@ -599,9 +601,9 @@ app.put('/api/staff/routing', guard('master.manage'), wrap((req, res) => {
 }))
 // The room master: every room of every department in one place, which zones use it (one room may serve several zones), and which rooms are open today.
 //   body: { rooms: { GEN: ['ห้องตรวจ 1', ...] }, renames: [{ d, from, to }], zones: { GEN: { 'ห้องตรวจ 1': ['A', 'B'] } },
-//           patientGroups: { GEN: { 'ห้องตรวจ 1': 'CSH' } }, rev }  (a department that is not named is left as it is)
+//           patientGroups: { GEN: { 'ห้องตรวจ 1': 'CSH' } }, stations: { GEN: { 'ห้องตรวจ 1': ['01'] } }, rev }  (a department that is not named is left as it is)
 app.put('/api/staff/rooms', guard('master.manage'), wrap((req, res) => {
-  const { rooms = {}, renames = [], zones = {}, patientGroups = {} } = req.body || {}
+  const { rooms = {}, renames = [], zones = {}, patientGroups = {}, stations = {} } = req.body || {}
   checkRev(req.body?.rev)
   const clean = (v) => String(v ?? '').trim().slice(0, 40)
   for (const r of renames) {
@@ -637,6 +639,14 @@ app.put('/api/staff/rooms', guard('master.manage'), wrap((req, res) => {
     if (!d) throw store.httpError(404, `ไม่พบแผนก ${deptId}`)
     const mine = Object.fromEntries(Object.entries(map || {}).filter(([room, id]) => id && d.counters.includes(room)))
     if (Object.keys(mine).length) cfg.counterGroup[deptId] = mine; else delete cfg.counterGroup[deptId]
+  }
+  // the HIS stations a room takes queues from (none = the stations no other room of the department has)
+  cfg.counterStation ||= {}
+  for (const [deptId, map] of Object.entries(stations)) {
+    const d = store.getDept(deptId)
+    if (!d) throw store.httpError(404, `ไม่พบแผนก ${deptId}`)
+    const mine = Object.fromEntries(Object.entries(map || {}).filter(([room, l]) => Array.isArray(l) && l.length && d.counters.includes(room)))
+    if (Object.keys(mine).length) cfg.counterStation[deptId] = mine; else delete cfg.counterStation[deptId]
   }
   // service groups (the floor / group of cashier desks, pharmacy rooms, lab, x-ray): areas = { PHA: [{ id, name, floor, rooms: [...] }] }, replaces the department's groups
   for (const [deptId, list] of Object.entries(req.body?.areas || {})) {
@@ -1629,4 +1639,4 @@ setInterval(async () => { if (ordersBusy) return; ordersBusy = true; try { await
 const pollHisNow = () => pollOnce(hisDeps)
 
 // leaving: write what is still pending before the process ends
-for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, async () => { try { await store.flush() } finally { process.exit(0) } })
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, async () => { try { await Promise.all([store.flush(), hisQueueSaved()]) } finally { process.exit(0) } })

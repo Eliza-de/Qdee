@@ -1,6 +1,7 @@
 // JSON-file storage: the original demo behaviour (no database needed).
 import fs from 'node:fs'
 import path from 'node:path'
+import { backgroundFile } from '../backgroundFile.js'
 
 const DATA_FILE = process.env.DATA_FILE || path.resolve('data/queue.json')
 const DOCTORS_FILE = process.env.DOCTORS_FILE || path.resolve('data/doctors.json')
@@ -30,6 +31,7 @@ export class FileStorage {
   #timer = null
   #sources = new Map()
   #written = {} // last JSON written/loaded per file: untouched data is never rewritten (defaults stay defaults)
+  #files = new Map() // file -> its background writer
 
   async load ({ today, defaultDepartments }) {
     const savedDepartments = readJson(DEPT_FILE)
@@ -67,17 +69,21 @@ export class FileStorage {
     for (const [name, getData] of this.#sources) {
       const data = getData()
       if (name === 'core') {
-        for (const [file, d] of [[DEPT_FILE, data.departments], [DOCTORS_FILE, data.doctors]]) this.#writeIfChanged(file, d)
-        writeJson(DATA_FILE, data.state)
+        for (const [file, d] of [[DEPT_FILE, data.departments], [DOCTORS_FILE, data.doctors], [DATA_FILE, data.state]]) this.#writeIfChanged(file, d)
       } else {
         this.#writeIfChanged(AREA_FILES[name], data)
       }
     }
+    await Promise.all([...this.#files.values()].map(f => f.done()))
+    await this.#auditDone()
   }
 
   #writeIfChanged (file, data) {
     const json = JSON.stringify(data)
-    if (json !== this.#written[file]) { writeJson(file, data); this.#written[file] = json }
+    if (json === this.#written[file]) return
+    this.#written[file] = json
+    if (!this.#files.has(file)) this.#files.set(file, backgroundFile(file, { failed: (e) => { delete this.#written[file]; console.error(`[save] ${path.basename(file)}:`, e.message) } })) // not saved: tried again at the next change
+    this.#files.get(file).save(JSON.stringify(data, null, 2))
   }
 
   archiveDay (day) {
@@ -92,15 +98,27 @@ export class FileStorage {
     return new Map(dates.map(date => [date, readJson(path.join(HISTORY_DIR, `${date}.json`)) || []]))
   }
 
-  // audit trail: one JSON object per line
+  // audit trail: one JSON object per line. Written in the background, one batch after the other so the lines keep their order: every change made by a person is
+  // logged, and a disk (or a virus scanner) that is slow for a second must not stop the server from answering everybody else meanwhile.
+  #auditLines = []
+  #auditWriting = null
   appendAudit (entry) {
-    try {
-      fs.mkdirSync(path.dirname(AUDIT_FILE), { recursive: true })
-      fs.appendFileSync(AUDIT_FILE, JSON.stringify(entry) + '\n')
-    } catch { /* auditing must never break a request */ }
+    this.#auditLines.push(JSON.stringify(entry) + '\n')
+    this.#writeAudit()
   }
 
+  #writeAudit () {
+    if (this.#auditWriting || !this.#auditLines.length) return
+    const text = this.#auditLines.splice(0).join('')
+    this.#auditWriting = fs.promises.mkdir(path.dirname(AUDIT_FILE), { recursive: true }).then(() => fs.promises.appendFile(AUDIT_FILE, text))
+      .catch(e => console.error('[audit] could not save:', e.message)) // auditing must never break a request
+      .then(() => { this.#auditWriting = null; this.#writeAudit() })
+  }
+
+  async #auditDone () { while (this.#auditWriting) await this.#auditWriting }
+
   async readAudit (limit) {
+    await this.#auditDone()
     try {
       const lines = fs.readFileSync(AUDIT_FILE, 'utf8').trim().split('\n').filter(Boolean)
       return lines.slice(-limit).reverse().map(l => JSON.parse(l))

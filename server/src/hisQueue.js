@@ -11,6 +11,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import sql from 'mssql'
+import { backgroundFile } from './backgroundFile.js'
 
 const env = (k, d = '') => (process.env[k] ?? d)
 const list = (v) => String(v || '').split(',').map(x => x.trim()).filter(Boolean)
@@ -237,13 +238,12 @@ function load () {
     state = { date: d.date || '', seen: new Set(d.seen || []), refs: d.refs || {}, stn: d.stn || {}, visits: d.visits || {}, tgt: d.tgt || {}, changes: d.changes || [], baselined: true }
   } catch { state = { date: '', seen: new Set(), refs: {}, stn: {}, visits: {}, tgt: {}, changes: [], baselined: false } }
 }
+const seenFile = backgroundFile(SEEN_FILE, { failed: (e) => { status.lastError = `เขียนไฟล์ ${SEEN_FILE} ไม่ได้: ${e.message}` } })
+export const hisQueueSaved = () => seenFile.done() // everything issued so far is written down (before the server ends: a restart must not issue it again)
 let refsVer = 0 // bumped at every save: the VN index below is built again only then
 function save () {
   refsVer++
-  try {
-    fs.mkdirSync(path.dirname(SEEN_FILE), { recursive: true })
-    fs.writeFileSync(SEEN_FILE, JSON.stringify({ date: state.date, seen: [...state.seen], refs: state.refs, stn: state.stn, visits: state.visits, tgt: state.tgt, changes: state.changes }))
-  } catch (e) { status.lastError = `เขียนไฟล์ ${SEEN_FILE} ไม่ได้: ${e.message}` }
+  seenFile.save(JSON.stringify({ date: state.date, seen: [...state.seen], refs: state.refs, stn: state.stn, visits: state.visits, tgt: state.tgt, changes: state.changes }))
 }
 
 async function connect () {

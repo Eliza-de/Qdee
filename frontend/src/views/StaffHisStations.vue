@@ -38,9 +38,9 @@ const map = computed(() => {
   for (const s of stations.value) if (s.via === 'page' && hasDept(s.departmentId) && choice.value[s.code] === undefined && !s.skip) m[s.code] = `${s.departmentId}${s.zone || s.group ? '@' + (s.zone || '') : ''}${s.group ? '@' + s.group : ''}`
   return m
 })
-const now = computed(() => ({ map: JSON.stringify(Object.entries(map.value).sort()), triggers: JSON.stringify([...triggers.value].sort()), per: ticketPer.value }))
-const before = ref({})
-const changed = (k) => loaded.value && now.value[k] !== before.value[k]
+const now = computed(() => JSON.stringify(Object.entries(map.value).sort()))
+const before = ref('')
+const dirty = () => loaded.value && now.value !== before.value
 
 async function load () {
   err.value = ''; loading.value = true
@@ -56,7 +56,7 @@ async function load () {
     groupKeep.value = Object.fromEntries(r.stations.filter(s => s.group).map(s => [s.code, s.group]))
     choice.value = Object.fromEntries(r.stations.filter(s => s.guide || s.skip || s.zone).map(s => [s.code, s.guide ? '__guide' : s.skip ? '__skip' : s.zone]))
     startWait(r.pendingAt, r.now)
-    before.value = { ...now.value }
+    before.value = now.value
     loaded.value = true
   } catch (e) { err.value = e.message } finally { loading.value = false }
 }
@@ -76,24 +76,36 @@ function startWait (pendingAt, serverNow) {
 onUnmounted(() => clearInterval(waitTimer))
 
 async function save () {
-  if (!triggers.value.length) { notify('⚠ เลือกจุดออกคิวอย่างน้อย 1 จุด'); return false }
-  // this decides whether patients get a queue at all, from the next registration on: said before it is used
-  if (changed('triggers') && !await askConfirm(`ออกคิวเมื่อ ${TRIGGERS.filter(t => triggers.value.includes(t[0])).map(t => t[1]).join(' หรือ ')}?\nใช้กับผู้ป่วยที่ลงทะเบียนหลังจากนี้ทันที คิวที่ออกไปแล้วไม่เปลี่ยน`, { ok: 'ใช้แบบนี้' })) return false
   const empty = !Object.keys(map.value).length
-  if (changed('map') && empty && stations.value.some(s => s.via === 'page') && !await askConfirm('ล้างการจับคู่ทุกหน่วยงาน?\nระบบจะไม่ออกคิวจาก HIS เลย')) return false
+  if (empty && stations.value.some(s => s.via === 'page') && !await askConfirm('ล้างการจับคู่ทุกหน่วยงาน?\nระบบจะไม่ออกคิวจาก HIS เลย')) return false
   try {
-    if (changed('triggers')) triggers.value = (await api.saveHisTriggers(triggers.value)).triggers
-    if (changed('per')) ticketPer.value = (await api.saveHisTicketPer(ticketPer.value)).per
-    if (changed('map')) {
-      const r = await api.saveHisStations(map.value, undefined, undefined, empty)
-      startWait(r.pendingAt, r.now)
-      notify(r.pendingAt ? `บันทึกแล้ว การจับคู่ใช้จริงใน ${waitSec.value} วินาที` : 'บันทึกแล้ว')
-    } else notify('บันทึกแล้ว')
-    before.value = { ...now.value }
+    const r = await api.saveHisStations(map.value, undefined, undefined, empty)
+    startWait(r.pendingAt, r.now)
+    notify(r.pendingAt ? `บันทึกแล้ว การจับคู่ใช้จริงใน ${waitSec.value} วินาที` : 'บันทึกแล้ว')
+    before.value = now.value
     return true
   } catch (e) { notify('⚠ ' + e.message); return false }
 }
-keepDraft({ name: 'HIS', dirty: () => ['map', 'triggers', 'per'].some(changed), save, discard: load })
+keepDraft({ name: 'การจับคู่หน่วยงาน HIS', dirty, save, discard: load })
+
+// when a queue is issued, and how many a patient gets: used at once for the next registration (queues already issued stay as they are)
+const busy = ref(false)
+async function setTriggers (next, undone = false) {
+  const was = [...triggers.value]
+  busy.value = true
+  try { triggers.value = (await api.saveHisTriggers(next)).triggers; notify('บันทึกจุดออกคิวแล้ว มีผลทันที', undone ? null : () => setTriggers(was, true)) } catch (e) { notify('⚠ ' + e.message) } finally { busy.value = false }
+}
+async function pickTrigger (code, box) {
+  const next = box.checked ? [...new Set([...triggers.value, code])] : triggers.value.filter(x => x !== code)
+  if (next.length) await setTriggers(next)
+  else notify('⚠ ต้องเลือกอย่างน้อย 1 จุด')
+  box.checked = triggers.value.includes(code) // refused or failed: the box shows what is really in use
+}
+async function setTicketPer (per, undone = false) {
+  const was = ticketPer.value
+  busy.value = true
+  try { ticketPer.value = (await api.saveHisTicketPer(per)).per; notify(per === 'hn' ? 'บันทึกแล้ว ผู้ป่วยหนึ่งคนได้คิวเดียวต่อวัน มีผลทันที' : 'บันทึกแล้ว ออกคิวตาม Visit มีผลทันที', undone || was === 'department' ? null : () => setTicketPer(was, true)) } catch (e) { notify('⚠ ' + e.message) } finally { busy.value = false }
+}
 
 // ---- the table
 const q = ref('')
@@ -112,7 +124,7 @@ watch(() => unset.value.filter(s => s.today > 0).length, (n) => { todo.his = n }
 </script>
 
 <template>
-  <SettingsFrame effect="save">
+  <SettingsFrame>
     <p v-if="!authed" class="warn">ต้องเข้าสู่ระบบเจ้าหน้าที่ก่อน <router-link to="/staff">เข้าสู่ระบบ</router-link></p>
     <p v-if="err" class="warn" role="alert">{{ err }}</p>
     <p v-if="loaded && !enabled" class="note">การออกคิวจาก HIS ยังปิดอยู่ สิ่งที่บันทึกตรงนี้จะใช้เมื่อผู้ดูแลเปิด HIS_QUEUE_ENABLED ในไฟล์ .env ของเซิร์ฟเวอร์</p>
@@ -122,20 +134,20 @@ watch(() => unset.value.filter(s => s.today > 0).length, (n) => { todo.his = n }
     <template v-if="loaded">
       <section class="glass opts">
         <fieldset>
-          <legend>ออกคิวเมื่อ</legend>
-          <label v-for="t in TRIGGERS" :key="t[0]"><input type="checkbox" :value="t[0]" v-model="triggers" /><span><b>{{ t[1] }}</b><small>{{ t[2] }}</small></span></label>
+          <legend>ออกคิวเมื่อ <span class="now">มีผลทันที</span></legend>
+          <label v-for="t in TRIGGERS" :key="t[0]"><input type="checkbox" :checked="triggers.includes(t[0])" :disabled="busy" @change="pickTrigger(t[0], $event.target)" /><span><b>{{ t[1] }}</b><small>{{ t[2] }}</small></span></label>
           <small>เลือกได้หลายจุด จุดไหนมาก่อนออกคิวก่อน และไม่ออกซ้ำ</small>
         </fieldset>
         <fieldset>
-          <legend>ผู้ป่วยหนึ่งคนได้กี่คิว</legend>
-          <label><input type="radio" value="visit" v-model="ticketPer" /><span><b>หนึ่งคิวต่อ Visit</b><small>เปิด 2 VN ได้ 2 คิว</small></span></label>
-          <label><input type="radio" value="hn" v-model="ticketPer" /><span><b>หนึ่งคิวต่อวัน</b><small>เปิด Visit เพิ่มในวันเดียวกันใช้คิวเดิม แม้ตรวจเสร็จแล้ว</small></span></label>
+          <legend>ผู้ป่วยหนึ่งคนได้กี่คิว <span class="now">มีผลทันที</span></legend>
+          <label><input type="radio" name="per" :checked="ticketPer === 'visit'" :disabled="busy" @change="setTicketPer('visit')" /><span><b>หนึ่งคิวต่อ Visit</b><small>เปิด 2 VN ได้ 2 คิว</small></span></label>
+          <label><input type="radio" name="per" :checked="ticketPer === 'hn'" :disabled="busy" @change="setTicketPer('hn')" /><span><b>หนึ่งคิวต่อวัน</b><small>เปิด Visit เพิ่มในวันเดียวกันใช้คิวเดิม แม้ตรวจเสร็จแล้ว</small></span></label>
           <small v-if="ticketPer === 'department'" class="warn">ตอนนี้ตั้งในไฟล์ .env ให้แยกคิวตามแผนก เลือกด้านบนเพื่อเปลี่ยน</small>
         </fieldset>
       </section>
 
       <section class="glass">
-        <h2>หน่วยงานไหนไปโซนไหน</h2>
+        <h2>หน่วยงานไหนไปโซนไหน <span class="later">มีผลเมื่อกดบันทึก</span></h2>
         <p v-if="!zones.length" class="warn">ยังไม่มีโซน เพิ่มที่หน้า <router-link to="/staff/routing/zones">โซนและเลขคิว</router-link> ก่อน</p>
         <div class="tools">
           <div class="views" role="group" aria-label="แสดงหน่วยงาน"><button v-for="v in VIEWS" :key="v[0]" type="button" :aria-pressed="view === v[0] && !q" @click="view = v[0]; q = ''; relist()">{{ v[1] }} <span class="mono">{{ v[2] }}</span></button></div>
@@ -166,6 +178,7 @@ watch(() => unset.value.filter(s => s.today > 0).length, (n) => { todo.his = n }
 .warn { color: var(--danger); }
 .note { padding: 12px 16px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--panel-solid); }
 h2 { margin: 0 0 12px; font-size: 17px; line-height: 1.4; }
+.now, .later { margin-left: 8px; padding: 3px 9px; border-radius: 6px; background: var(--tint); color: var(--ok); font-size: 13.5px; font-weight: 600; white-space: nowrap; } .later { color: var(--muted); }
 .opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px 32px; }
 fieldset { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; border: 0; min-width: 0; } legend { padding: 0; margin-bottom: 6px; font-size: 17px; font-weight: 600; }
 fieldset label { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; cursor: pointer; } fieldset input { width: 18px; height: 18px; margin: 4px 0 0; flex: none; }

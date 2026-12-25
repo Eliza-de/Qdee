@@ -58,10 +58,7 @@ const setGuideOwn = (p, guideOwn) => run(() => api.savePrinter(p.id, { ...p, gui
 const saveGuide = (p, guide, paper) => run(() => api.savePrinter(p.id, { ...p, guide, guideW: paper.paperW, guideH: paper.paperH }), 'บันทึกหน้าตาใบนำทางแล้ว')
 const saveGuideAll = (guide, paper) => run(async () => { let v; for (const p of view.value.printers) v = await api.savePrinter(p.id, { ...p, guide, guideW: paper.paperW, guideH: paper.paperH }); return v || view.value }, 'ใช้ใบนำทางแบบนี้กับทุกเครื่องพิมพ์แล้ว')
 const saveSlipAll = (slip, paper) => run(async () => { let v; for (const p of view.value.printers) v = await api.savePrinter(p.id, { ...p, ...paper, slip }); return v || view.value }, 'ใช้แบบนี้กับทุกเครื่องพิมพ์แล้ว')
-const toggle = async (p) => {
-  if (p.enabled && !await askConfirm(`ปิดใช้งาน ${p.name}?\nบัตรคิวจะไม่พิมพ์ที่เครื่องนี้ทันที จนกว่าจะเปิดใหม่`, { ok: 'ปิดใช้งาน', danger: true })) return
-  run(() => api.savePrinter(p.id, { ...p, enabled: !p.enabled }), `${p.name}: ${p.enabled ? 'ปิด' : 'เปิด'}ใช้งานแล้ว`)
-}
+const toggle = (p, undone = false) => run(() => api.savePrinter(p.id, { ...p, enabled: !p.enabled }), `${p.name}: ${p.enabled ? 'ปิด' : 'เปิด'}ใช้งานแล้ว`, undone ? null : () => toggle({ ...p, enabled: !p.enabled }, true))
 const remove = async (p) => await askConfirm(`ลบเครื่องพิมพ์ "${p.name}"?\nกติกาที่ใช้เครื่องนี้จะถูกเอาออกด้วย`) && run(() => api.removePrinter(p.id), 'ลบแล้ว')
 
 // ---- the slips: one printer at a time; an editor that was opened stays, so what is being edited is kept when another printer is looked at

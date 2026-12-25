@@ -78,7 +78,7 @@ async function login () {
     password.value = ''
     await loadDepts()
     toStaffPage()
-    if (me.user?.role === 'admin') window.location.replace(appUrl('staff', '/staff/room-master/today'))
+    if (me.user?.role === 'admin') window.location.replace(appUrl('staff', '/staff/departments'))
   } catch (e) { err.value = e.message } finally { busy.value = false }
 }
 async function logout () { await signOut(); username.value = ''; password.value = ''; showPw.value = false }

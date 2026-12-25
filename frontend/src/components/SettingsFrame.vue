@@ -2,7 +2,7 @@
 // The frame every settings page sits in: the menu on the left (by work, or by the patient's way), one header, the page's sections, and the bar for unsaved changes.
 // The page is found from its address (settingsMenu.js): a page only gives its sections, its own buttons (#actions) and, when the line of the menu is not enough, #lead.
 //   effect: 'now' = what is changed here is used at once · 'save' = nothing is used until it is saved
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { me, can } from '../api.js'
 import { t } from '../prefs.js'
@@ -29,6 +29,7 @@ watch([here, () => nav.by, () => me.user], () => {
 }, { immediate: true })
 watch(here, (p) => { if (p) document.title = `${t(p.label)} · Qdee`; small.value = false; clearToast() })
 onMounted(() => { if (here.value) document.title = `${t(here.value.label)} · Qdee` })
+onUnmounted(() => { if (!pageOf(location.pathname)) document.title = 'Qdee — เจ้าหน้าที่' }) // gone on to a page that is not a setting
 watch(() => me.user, (u) => { if (u) checkSite() }, { immediate: true })
 
 // find a page by its name, what it does, or the word people use for it
