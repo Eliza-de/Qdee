@@ -1,0 +1,8 @@
+{
+  "name": "qdee",
+  "private": true,
+  "description": "คิวดี: รันทั้งระบบตอนพัฒนาด้วย npm run dev (API + เว็บ)",
+  "scripts": {
+    "dev": "node scripts/dev.mjs"
+  }
+}

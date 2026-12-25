@@ -6,9 +6,13 @@ Qdee (คิวดี) คือระบบคิวโรงพยาบาล
 
 ## คำสั่ง
 
-ไม่มี package.json ที่ราก แต่ละโฟลเดอร์ติดตั้งและรันแยกกัน (ESM ทั้งหมด ไม่มี TypeScript และไม่มี linter)
+`package.json` ที่รากมีแค่ `npm run dev` แต่ละโฟลเดอร์มีแพ็กเกจของตัวเอง ไม่ใช่ workspaces (ESM ทั้งหมด ไม่มี TypeScript และไม่มี linter)
 
 ```bash
+# ทั้งระบบด้วยคำสั่งเดียว: ติดตั้งส่วนที่ขาด แล้วเปิด API + เว็บ (scripts/dev.mjs; พอร์ต: env PORT, WEB_PORT)
+npm run dev
+
+# หรือแยกทีละส่วน
 # API (พอร์ต 3000) — ไม่มี server/.env = โหมดไฟล์ JSON ไม่ต้องมีฐานข้อมูล
 cd server && npm install && npm run dev
 # เว็บ (พอร์ต 5173, proxy /api /manual /socket.io ไป 3000; เปลี่ยนปลายทางด้วย env API_URL)
