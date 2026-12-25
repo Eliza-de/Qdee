@@ -3,8 +3,9 @@
 const fs = require('fs')
 const path = require('path')
 const dir = __dirname
-const old = fs.readFileSync(path.join(dir, 'archive/old-2026-10-21/manual.html'), 'utf8')
-const css = old.slice(old.indexOf('<style>') + 7, old.indexOf('</style>'))
+// the styles are taken over from the page as it is now (without the part this script adds below), so nothing outside Git is needed
+const old = fs.readFileSync(path.join(dir, 'manual.html'), 'utf8')
+const css = old.slice(old.indexOf('<style>') + 7, old.indexOf('</style>')).split('\n  figure { margin: 14px 0; }')[0]
 let body = fs.readFileSync(path.join(dir, 'manual-body.html'), 'utf8')
 const icon = fs.readFileSync(path.join(dir, "../frontend/public/favicon-192.png")).toString("base64")
 const used = new Set()
