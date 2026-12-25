@@ -1,8 +1,9 @@
 {
   "name": "qdee",
   "private": true,
-  "description": "คิวดี: รันทั้งระบบตอนพัฒนาด้วย npm run dev (API + เว็บ)",
+  "description": "คิวดี: npm run dev = รันทั้งระบบตอนพัฒนา · npm run check = ตรวจกฎของโครงการ",
   "scripts": {
-    "dev": "node scripts/dev.mjs"
+    "dev": "node scripts/dev.mjs",
+    "check": "node scripts/check.mjs"
   }
 }

@@ -21,5 +21,8 @@ docs/archive/
 docs/videos/
 *.pptx
 *.log
-.claude/
+# Claude Code: the shared way of working (commands, agents) is in Git; settings and worktrees of one computer are not
+.claude/*
+!.claude/commands/
+!.claude/agents/
 .impeccable/

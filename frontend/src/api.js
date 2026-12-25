@@ -10,7 +10,7 @@ export const PAGE_VERSION = typeof __APP_VERSION__ === 'undefined' ? 'dev' : __A
 export const socket = io(BASE || undefined, { transports: ['websocket', 'polling'] })
 
 // ---------- switches for the optional parts (what this branch uses; the admin sets them at ตั้งค่าห้อง) ----------
-export const features = reactive({ pharmacyReceive: true, pharmacyPrep: true, manualIssue: true, screening: false, hisOrderLab: false, hisOrderXray: false, nurseHold: false, drugCheck: false, drugCheckSql: true, drugAuto: true, sendWarn: false, mergeVisits: false, orderBadge: false, screenOffZones: [], loaded: false })
+export const features = reactive({ pharmacyReceive: true, pharmacyPrep: true, manualIssue: true, screening: false, cashierDrugAsk: true, hisOrderLab: false, hisOrderXray: false, nurseHold: false, drugCheck: false, drugCheckSql: true, drugAuto: true, sendWarn: false, mergeVisits: false, orderBadge: false, screenOffZones: [], loaded: false })
 export async function loadFeatures () {
   try { Object.assign(features, await request('GET', '/features'), { loaded: true }) } catch { /* the defaults stay */ }
 }
