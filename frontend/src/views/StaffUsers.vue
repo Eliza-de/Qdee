@@ -6,6 +6,7 @@ import { askConfirm } from '../confirm.js'
 import { api, me, staffKey } from '../api.js'
 import { notify } from '../toast.js'
 import { keepDraft } from '../unsaved.js'
+import { what, foldAudit } from '../auditWords.js'
 
 const users = ref([])
 const route = useRoute()
@@ -33,7 +34,7 @@ async function load () {
     const [u, d, dr] = await Promise.all([api.users(), api.departments(), api.doctors()])
     users.value = u.users; roles.value = u.roles; permissionLabels.value = u.permissions
     depts.value = d; doctors.value = dr
-    audit.value = await api.audit(60)
+    audit.value = foldAudit(await api.audit(60))
   } catch (e) { notify('⚠ ' + e.message) }
 }
 onMounted(load)
@@ -66,16 +67,8 @@ async function remove () {
   try { await api.removeUser(draft.value.id); draft.value = null; await load(); notify('ลบแล้ว') } catch (e) { notify('⚠ ' + e.message) } finally { busy.value = false }
 }
 
-const ACTION = { login: 'เข้าสู่ระบบ', 'login.failed': 'เข้าสู่ระบบไม่สำเร็จ', 'login.expired': 'บัญชีหมดอายุ', 'login.no-department': 'ไม่มีแผนกที่ผูกไว้', 'password.changed': 'เปลี่ยนรหัสผ่าน', 'user.created': 'เพิ่มผู้ใช้', 'user.updated': 'แก้ไขผู้ใช้', 'user.deleted': 'ลบผู้ใช้', request: 'ดำเนินการ' }
-// a change made through a page is logged as its request: said in words here, the first line that fits. The exact request stays readable as the hover text.
-const DID = [
-  [/staff\/call-next/, 'เรียกคิวถัดไป'], [/tickets\/[^/]+\/recall/, 'เรียกซ้ำ'], [/tickets\/[^/]+\/(done|finish|complete)/, 'ปิดคิว'], [/tickets\/[^/]+\/skip/, 'ข้ามคิว'], [/tickets\/[^/]+\/cancel/, 'ยกเลิกคิว'], [/tickets\/[^/]+\/(transfer|release|route)/, 'ส่งต่อคิว'], [/staff\/tickets/, 'จัดการคิว'],
-  [/staff\/(screening)/, 'ซักประวัติ'], [/staff\/pharmacy/, 'งานห้องยา'], [/staff\/rooms\/open/, 'เปิดหรือปิดห้อง'], [/staff\/rooms/, 'แก้ห้องและจุดบริการ'], [/staff\/assignments/, 'เลือกแพทย์ประจำห้อง'], [/staff\/departments/, 'แก้แผนก'], [/staff\/doctors/, 'แก้ทะเบียนแพทย์'], [/staff\/routing/, 'แก้กติกาคิว'], [/staff\/features/, 'แก้ขั้นตอนเสริม'],
-  [/staff\/voice/, 'แก้เสียงเรียกคิว'], [/printing\/reprint/, 'พิมพ์ซ้ำ'], [/printing\/routing|his-printers/, 'แก้กติกาบัตรพิมพ์ที่ไหน'], [/printing\/test/, 'ทดสอบกติกาพิมพ์'], [/staff\/printers/, 'แก้เครื่องพิมพ์'], [/staff\/his-ins/, 'แก้เลขคิวตามสิทธิ์'], [/staff\/his-/, 'แก้การเชื่อมต่อ HIS'], [/staff\/locations/, 'แก้เครื่องหน้างาน'],
-  [/staff\/track-theme/, 'แก้หน้าคิวบนมือถือ'], [/staff\/online-sync/, 'แก้การเชื่อมต่อ AIA-GO'], [/staff\/displays/, 'แก้จอเรียกคิว'], [/staff\/media/, 'แก้สื่อบนจอ'], [/staff\/users/, 'แก้ผู้ใช้'], [/staff\/reset/, 'ล้างคิวของวัน']
-]
-const what = (a) => (a.action === 'request' ? DID.find(([re]) => re.test(a.path || ''))?.[1] || a.path : ACTION[a.action] || a.action)
-const detail = (a) => (a.action === 'request' ? (a.status >= 400 ? `ไม่สำเร็จ (${a.status})` : 'สำเร็จ') : [a.number && 'คิว ' + a.number, a.target && 'ผู้ใช้ ' + a.target, a.role && (roleOf(a.role)?.label || a.role), a.passwordReset && 'ตั้งรหัสผ่านใหม่', a.ip].filter(Boolean).join(' · '))
+// the words are in auditWords.js; the exact request stays readable as the hover text
+const detail = (a) => (a.action === 'request' ? (a.status >= 400 ? `ไม่สำเร็จ (${a.status})` : 'สำเร็จ') : [a.ok && 'สำเร็จ', a.number && 'คิว ' + a.number, a.target && 'ผู้ใช้ ' + a.target, a.role && (roleOf(a.role)?.label || a.role), a.passwordReset && 'ตั้งรหัสผ่านใหม่', a.ip].filter(Boolean).join(' · '))
 </script>
 
 <template>

@@ -45,7 +45,7 @@ function undo () { const f = toast.undo; clearToast(); f?.() }
 </script>
 
 <template>
-  <div class="sframe">
+  <div class="sframe" :class="{ alone: !pages.length }">
     <button v-if="pages.length" type="button" class="opener" :aria-expanded="small" aria-controls="settings-nav" @click="small = !small">
       <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS.menu" /></svg><span>{{ t('เมนูตั้งค่า') }}</span><b>{{ here ? t(here.label) : '' }}</b>
     </button>
@@ -128,6 +128,7 @@ function undo () { const f = toast.undo; clearToast(); f?.() }
 
 <style scoped>
 .sframe { display: grid; grid-template-columns: 290px minmax(0, 1fr); align-items: start; }
+.sframe.alone { grid-template-columns: minmax(0, 1fr); } /* not signed in: no menu, so the page must not land in the menu's column */
 .i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .grow { flex: 1; }
 
