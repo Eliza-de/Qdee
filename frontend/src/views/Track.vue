@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { api, socket, STATUS, chime, fmtTime } from '../api.js'
 import { applyTrackTheme, clearTrackTheme, applyTrackStyle, showOf, orderOf, DEFAULT_ITEMS } from '../trackTheme.js'
 import { serverUrl } from '../config.js'
-import { placeOf, waitWords } from '../waitPlace.js'
+import { placeOf, waitWords, roomName, roomParts, boardWords } from '../waitPlace.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -234,6 +234,7 @@ const noRoomOpen = computed(() => !!board.value && board.value.open === 0)
 // The board holds only the rooms of the patient's zone, so the rooms are named first.
 const placeName = computed(() => placeOf(ticket.value).name || ticket.value?.departmentName || 'จุดบริการ')
 const words = computed(() => waitWords(ticket.value))
+const inBoard = computed(() => boardWords(ticket.value))
 const waitText = computed(() => {
   const m = waitMin.value
   if (ahead.value === 0) return 'คิวถัดไป'
@@ -300,7 +301,7 @@ function onTicket (t) {
     alerted.value.called = true
     alerted.value.ahead = [...AHEAD_AT]
     speakCalled(t)
-    alertUser(`ถึงคิว ${t.number} แล้ว!`, `กรุณาไปที่ ${t.floor ? t.floor + ' · ' : ''}${t.counterGroup ? t.counterGroup + ' · ' : ''}${t.counterLabel || t.counter}`)
+    alertUser(`ถึงคิว ${t.number} แล้ว!`, `กรุณาไปที่ ${t.floor ? t.floor + ' · ' : ''}${t.counterGroup ? t.counterGroup + ' · ' : ''}${roomName(t.counterLabel || t.counter, t.departmentName)}`)
   }
 }
 
@@ -448,7 +449,7 @@ watch(() => route.params.code, c => { if (c && c !== code.value) { hospital.valu
         <div v-if="ticket.status === 'called' || ticket.status === 'serving'" class="callout go" role="status" :style="oi('status')">
           <div class="big">{{ ticket.status === 'serving' ? 'กำลังรับบริการ' : 'ถึงคิวของคุณแล้ว' }}</div>
           <div class="go-label">{{ ticket.status === 'serving' ? 'ที่' : 'กรุณาไปที่' }}</div>
-          <div class="go-room">{{ ticket.counterLabel || ticket.counter }}</div>
+          <div class="go-room"><span v-for="(p, i) in roomParts(ticket.counterLabel || ticket.counter, ticket.departmentName)" :key="i">{{ p }}</span></div>
           <div v-if="ticket.floor || ticket.counterGroup" class="go-where">{{ [ticket.floor, ticket.counterGroup].filter(Boolean).join(' · ') }}</div>
           <div v-if="ticket.doctorName && sh('doctor')" class="go-doc">{{ ticket.doctorName }}</div>
         </div>
@@ -489,17 +490,17 @@ watch(() => route.params.code, c => { if (c && c !== code.value) { hospital.valu
       <section v-if="sh('board') && board && board.rooms.length && board.open > 0 && ticket.status === 'waiting'" class="board glass" :style="{ '--c': ticket.color, ...oi('board') }">
         <div class="b-head">
           <b>{{ ticket.departmentName }} ตอนนี้</b>
-          <span class="muted">เปิด {{ board.open }} ห้อง</span>
+          <span class="muted">เปิด {{ board.open }} {{ inBoard.unit }}</span>
         </div>
         <ul v-if="openRooms.length" class="rooms">
           <li v-for="r in openRooms" :key="r.floor + r.label" :class="{ mine: isMine(r), idle: !r.number }">
             <span class="r-name">{{ r.label }}<small v-if="r.floor" class="muted"> · {{ r.floor }}</small></span>
             <span class="r-num mono">{{ r.number || 'ว่าง' }}</span>
-            <small class="r-state">{{ isMine(r) ? 'คิวของคุณ' : r.number ? 'กำลังตรวจ' : 'รอเรียกคิวถัดไป' }}</small>
+            <small class="r-state">{{ isMine(r) ? 'คิวของคุณ' : r.number ? inBoard.busy : 'รอเรียกคิวถัดไป' }}</small>
           </li>
         </ul>
         <p v-else class="muted b-empty">ยังไม่มีห้องที่เปิดเรียกคิว</p>
-        <p class="b-foot muted">ใช้เวลาตรวจเฉลี่ยคนละประมาณ {{ board.avgMinutes }} นาที</p>
+        <p class="b-foot muted">{{ inBoard.average }}คนละประมาณ {{ board.avgMinutes }} นาที</p>
       </section>
       <section v-if="canRate && sh('rate')" class="rate glass" aria-labelledby="rate-h" :style="oi('rate')">
         <b id="rate-h">{{ rated ? 'ขอบคุณสำหรับคะแนนครับ/ค่ะ' : 'ชำระเงินเรียบร้อยแล้ว ให้คะแนนการบริการวันนี้' }}</b>
@@ -665,6 +666,7 @@ watch(() => route.params.code, c => { if (c && c !== code.value) { hospital.valu
 .callout.go { padding: 18px 14px 20px; border: 2px solid var(--accent); background: var(--panel); display: flex; flex-direction: column; align-items: center; gap: 2px; border-radius: 16px; }
 .go-label { font-size: 16px; color: var(--muted); margin-top: 6px; }
 .go-room { font-family: var(--display); font-size: clamp(36px, 12vw, 50px); font-weight: 700; line-height: 1.15; color: var(--text); overflow-wrap: anywhere; }
+.go-room span { display: inline-block; max-width: 100%; }
 .go-where { font-size: 18px; font-weight: 600; color: var(--muted); }
 .go-doc { font-size: 16px; color: var(--muted); margin-top: 4px; }
 .next { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 8px; font-size: 16px; line-height: 1.6; text-align: center; }

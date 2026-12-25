@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { placeOf, waitWords } from '../src/waitPlace.js'
+import { placeOf, waitWords, roomName, roomParts, boardWords } from '../src/waitPlace.js'
 const at = (departmentName, ...labels) => ({ departmentName, stepIndex: 1, steps: [{ board: { rooms: [{ label: 'ห้องอื่น 9' }] } }, { board: { rooms: labels.map(label => ({ label })) } }] })
 const near = (...a) => waitWords(at(...a)).near
 
@@ -31,4 +31,24 @@ test('the other sentences follow the same place', () => {
   assert.deepEqual([pay.soon, pay.away, pay.go], ['กรุณารออยู่บริเวณใกล้ช่องการเงิน', 'ยังไม่ต้องมานั่งรอที่ช่องการเงิน', 'กรุณาไปที่ช่องการเงิน'])
   assert.deepEqual([exam.soon, exam.away, exam.go], ['กรุณารออยู่บริเวณใกล้ห้องตรวจ', 'ยังไม่ต้องนั่งรอหน้าห้องตรวจ', 'กรุณาไปที่ห้องตรวจ'])
   assert.deepEqual([mixed.soon, mixed.away, mixed.go], ['กรุณารออยู่บริเวณใกล้ห้อง', 'ยังไม่ต้องนั่งรอหน้าห้อง', 'กรุณาไปที่ห้องที่กำหนด'])
+})
+test('the room a patient is called to says whose counter it is; a name that says it already stays as it is', () => {
+  assert.equal(roomName('ช่อง 1', 'การเงิน'), 'ช่องการเงิน 1')
+  assert.equal(roomName('ยูนิต 12', 'ทันตกรรม'), 'ยูนิตทันตกรรม 12')
+  assert.equal(roomName('ช่อง', 'การเงิน'), 'ช่องการเงิน')
+  for (const s of ['ห้องตรวจ 1', 'ช่องรับยา 2', 'ช่องการเงิน 1', 'จุดลงทะเบียน 3', 'การเงิน 1', '1', 'Room 5A']) assert.equal(roomName(s, 'การเงิน'), s)
+  assert.equal(roomName('ช่อง 1', ''), 'ช่อง 1')
+  assert.equal(roomName(null, 'การเงิน'), '')
+  assert.deepEqual(roomParts('ช่อง 1', 'การเงิน'), ['ช่อง', 'การเงิน 1']) // the number never stands alone on the second line
+})
+test('the box of the rooms: exam rooms keep their words, a counter is not a room and nobody is examined there', () => {
+  const box = (...a) => Object.values(boardWords(at(...a)))
+  assert.deepEqual(box('อายุรกรรมทั่วไป', 'ห้องตรวจ 1', 'ห้องล้างแผล 1'), ['ห้อง', 'กำลังตรวจ', 'ใช้เวลาตรวจเฉลี่ย'])
+  assert.deepEqual(box('การเงิน', 'ช่อง 1', 'ช่อง 2'), ['ช่อง', 'กำลังให้บริการ', 'ใช้เวลาเฉลี่ย'])
+  assert.deepEqual(box('ห้องยา', 'ช่องรับยา 1'), ['ช่อง', 'กำลังให้บริการ', 'ใช้เวลาเฉลี่ย'])
+  assert.deepEqual(box('ห้องยา', 'ห้องยา 1'), ['ห้อง', 'กำลังให้บริการ', 'ใช้เวลาเฉลี่ย'])
+  assert.deepEqual(box('ทันตกรรม', 'ยูนิต 1'), ['ยูนิต', 'กำลังให้บริการ', 'ใช้เวลาเฉลี่ย'])
+  assert.deepEqual(box('ลงทะเบียน', 'จุดลงทะเบียน 1'), ['จุด', 'กำลังให้บริการ', 'ใช้เวลาเฉลี่ย'])
+  assert.deepEqual(box('การเงิน', 'ช่อง 1', 'จุดชำระเงิน 1'), ['จุด', 'กำลังให้บริการ', 'ใช้เวลาเฉลี่ย'])
+  assert.deepEqual(Object.values(boardWords(null)), ['จุด', 'กำลังให้บริการ', 'ใช้เวลาเฉลี่ย'])
 })

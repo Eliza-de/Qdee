@@ -9,7 +9,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import webpush from 'web-push'
-import { waitWords } from './waitPlace.js'
+import { waitWords, roomName } from './waitPlace.js'
 
 const PUBLIC = process.env.ONLINE_VAPID_PUBLIC || ''
 const PRIVATE = process.env.ONLINE_VAPID_PRIVATE || ''
@@ -75,7 +75,7 @@ export function unsubscribe (hospital, code, endpoint) {
 
 // the words of the two alerts (the same ones the page speaks)
 export function messageFor (t) {
-  const room = t.steps?.[t.stepIndex]?.counterLabel || t.counter || ''
+  const room = roomName(t.steps?.[t.stepIndex]?.counterLabel || t.counter, t.departmentName)
   if (t.status === 'called') return { kind: 'called', title: `ถึงคิว ${t.number} แล้ว!`, body: room ? `กรุณาไปที่ ${room}` : waitWords(t).go, urgent: true }
   if (t.status === 'waiting' && t.position >= 1 && t.position - 1 <= FIRST) {
     const left = t.position - 1
