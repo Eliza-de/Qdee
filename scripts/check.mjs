@@ -14,8 +14,8 @@ const under = (dir, ext) => files.filter(f => f.startsWith(dir) && ext.test(f))
 const lines = (f, re) => read(f).split('\n').flatMap((l, i) => (re.test(l) ? [`${f}:${i + 1}`] : []))
 
 const rules = {
-  'ไฟล์คู่เหมือนกันทั้งสองที่ (ต่างกัน = เสียงเรียก/ชื่ออังกฤษ/การค้นคิวออนไลน์ผิด)': () =>
-    [['server', 'frontend', 'roomWords.js'], ['server', 'frontend', 'counterEn.js'], ['server', 'online', 'lookupKey.js']]
+  'ไฟล์คู่เหมือนกันทั้งสองที่ (ต่างกัน = เสียงเรียก/ชื่ออังกฤษ/การค้นคิวออนไลน์/คำบอกจุดรอผิด)': () =>
+    [['server', 'frontend', 'roomWords.js'], ['server', 'frontend', 'counterEn.js'], ['server', 'online', 'lookupKey.js'], ['frontend', 'online', 'waitPlace.js']]
       .filter(([a, b, f]) => read(`${a}/src/${f}`) !== read(`${b}/src/${f}`)).map(([a, b, f]) => `${a}/src/${f} ≠ ${b}/src/${f}`),
 
   'route /api อยู่ก่อนตัวตอบ 404 (อยู่หลัง = เรียกไม่ได้)': () => {

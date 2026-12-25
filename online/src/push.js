@@ -9,6 +9,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import webpush from 'web-push'
+import { waitWords } from './waitPlace.js'
 
 const PUBLIC = process.env.ONLINE_VAPID_PUBLIC || ''
 const PRIVATE = process.env.ONLINE_VAPID_PRIVATE || ''
@@ -75,10 +76,10 @@ export function unsubscribe (hospital, code, endpoint) {
 // the words of the two alerts (the same ones the page speaks)
 export function messageFor (t) {
   const room = t.steps?.[t.stepIndex]?.counterLabel || t.counter || ''
-  if (t.status === 'called') return { kind: 'called', title: `ถึงคิว ${t.number} แล้ว!`, body: room ? `กรุณาไปที่ ${room}` : 'กรุณาไปที่ห้องที่กำหนด', urgent: true }
+  if (t.status === 'called') return { kind: 'called', title: `ถึงคิว ${t.number} แล้ว!`, body: room ? `กรุณาไปที่ ${room}` : waitWords(t).go, urgent: true }
   if (t.status === 'waiting' && t.position >= 1 && t.position - 1 <= FIRST) {
     const left = t.position - 1
-    if (left === 0) return { kind: 'ahead', left, title: 'ถัดไปคือคิวของคุณ', body: `คิว ${t.number} เป็นคิวถัดไป กรุณามารอที่หน้าห้อง`, urgent: true }
+    if (left === 0) return { kind: 'ahead', left, title: 'ถัดไปคือคิวของคุณ', body: `คิว ${t.number} เป็นคิวถัดไป ${waitWords(t).near}`, urgent: true }
     return { kind: 'ahead', left, title: 'ใกล้ถึงคิวของคุณแล้ว', body: `คิว ${t.number} เหลืออีก ${left} คิว กรุณาเตรียมตัว`, urgent: false }
   }
   return null

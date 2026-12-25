@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { api, socket, STATUS, chime, fmtTime } from '../api.js'
 import { applyTrackTheme, clearTrackTheme, applyTrackStyle, showOf, orderOf, DEFAULT_ITEMS } from '../trackTheme.js'
 import { serverUrl } from '../config.js'
+import { placeOf, waitWords } from '../waitPlace.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -229,14 +230,10 @@ const board = computed(() => ticket.value?.steps?.[ticket.value.stepIndex]?.boar
 const ahead = computed(() => Math.max((ticket.value?.position || 1) - 1, 0))
 const waitMin = computed(() => Math.max(0, Number(ticket.value?.estimatedWaitMinutes) || 0))
 const noRoomOpen = computed(() => !!board.value && board.value.open === 0)
-// what the rooms of this step are called: "จุดลงทะเบียน 1, 2" -> จุดลงทะเบียน. A word that does not say where gets the step's name behind it (ช่อง -> ช่องการเงิน);
-// rooms with different names, only a number or no room at all: the step's own name. The board holds only the rooms of the patient's zone, so the rooms are named first.
-const placeName = computed(() => {
-  const words = new Set((board.value?.rooms || []).map(r => String(r.label || '').replace(/\s*\d+$/, '').trim()))
-  const word = words.size === 1 ? [...words][0] : ''
-  const step = ticket.value?.departmentName || ''
-  return ['ช่อง', 'ยูนิต'].includes(word) ? word + step : word || step || 'จุดบริการ'
-})
+// what the rooms of this step are called (waitPlace.js); rooms with different names, only a number or no room at all: the step's own name.
+// The board holds only the rooms of the patient's zone, so the rooms are named first.
+const placeName = computed(() => placeOf(ticket.value).name || ticket.value?.departmentName || 'จุดบริการ')
+const words = computed(() => waitWords(ticket.value))
 const waitText = computed(() => {
   const m = waitMin.value
   if (ahead.value === 0) return 'คิวถัดไป'
@@ -254,9 +251,9 @@ const etaText = computed(() => {
 // what to do now: near = come to the door; long = go and come back; else stay around
 const advice = computed(() => {
   if (noRoomOpen.value) return { tone: 'info', icon: '🕒', title: `${placeName.value}ยังไม่เปิดให้บริการ`, text: 'ยังประมาณเวลารอไม่ได้ ระบบจะอัปเดตทันทีที่เริ่มเรียกคิว' }
-  if (ahead.value <= 2) return { tone: 'near', icon: '🚶', title: ahead.value === 0 ? 'ถัดไปคือคิวของคุณ' : `อีก ${ahead.value} คิวจะถึงคุณ`, text: 'กรุณามารอที่หน้าห้อง' }
-  if (waitMin.value >= 20) return { tone: 'free', icon: '☕', title: 'ยังไม่ต้องนั่งรอหน้าห้อง', text: `ไปพักหรือทำธุระใกล้ ๆ ได้ ควรกลับมาก่อน ${etaText.value} น. และเปิดแจ้งเตือนไว้ ระบบจะเตือนเมื่อเหลือ 2 คิว` }
-  return { tone: 'soon', icon: '⏳', title: 'อีกไม่นานจะถึงคิว', text: 'กรุณารออยู่บริเวณใกล้ห้อง' }
+  if (ahead.value <= 2) return { tone: 'near', icon: '🚶', title: ahead.value === 0 ? 'ถัดไปคือคิวของคุณ' : `อีก ${ahead.value} คิวจะถึงคุณ`, text: words.value.near }
+  if (waitMin.value >= 20) return { tone: 'free', icon: '☕', title: words.value.away, text: `ไปพักหรือทำธุระใกล้ ๆ ได้ ควรกลับมาก่อน ${etaText.value} น. และเปิดแจ้งเตือนไว้ ระบบจะเตือนเมื่อเหลือ 2 คิว` }
+  return { tone: 'soon', icon: '⏳', title: 'อีกไม่นานจะถึงคิว', text: words.value.soon }
 })
 // where the patient goes after this step (the visit's next step), while the visit is still going on
 const nextStep = computed(() => {
@@ -293,7 +290,7 @@ function onTicket (t) {
     if (left >= 0 && due.length) {
       alerted.value.ahead.push(...due)
       const title = left === 0 ? 'ถัดไปคือคิวของคุณ' : 'ใกล้ถึงคิวของคุณแล้ว'
-      const text = left === 0 ? `คิว ${t.number} เป็นคิวถัดไป กรุณามารอที่หน้าห้อง` : `คิว ${t.number} เหลืออีก ${left} คิว กรุณาเตรียมตัว`
+      const text = left === 0 ? `คิว ${t.number} เป็นคิวถัดไป ${waitWords(t).near}` : `คิว ${t.number} เหลืออีก ${left} คิว กรุณาเตรียมตัว`
       speak(left === 0 ? 'next' : left === 1 ? 'near1' : 'near2')
       alertUser(title, text)
     }

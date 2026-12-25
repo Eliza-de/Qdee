@@ -113,7 +113,7 @@ HIS (BITHIS, อ่านอย่างเดียว) ─poll─▶ server/ �
 ## ข้อควรระวัง
 
 - **ข้อมูลส่วนบุคคล:** ทุกอย่างที่ผู้ป่วยหรือเว็บออนไลน์เห็นต้องผ่าน `publicTicket.js` ห้ามมีชื่อ HN หรือเบอร์โทร ฝั่ง `online/` ตรวจทุกฟิลด์และปฏิเสธรูปแบบที่ไม่รู้จัก จึงต้องแก้สองฝั่งพร้อมกันเมื่อเพิ่มฟิลด์
-- **ไฟล์ที่ต้องเหมือนกันสองที่:** `roomWords.js` และ `counterEn.js` (server ↔ frontend), `lookupKey.js` (server ↔ online), ค่า key/ค่าเริ่มต้นใน `trackTheme.js` (server ↔ frontend) ถ้าเพิ่มคำใน `roomWords.js` ต้อง build คลิปเสียงใหม่ด้วย
+- **ไฟล์ที่ต้องเหมือนกันสองที่:** `roomWords.js` และ `counterEn.js` (server ↔ frontend), `lookupKey.js` (server ↔ online), `waitPlace.js` (frontend ↔ online: คำบอกจุดที่ผู้ป่วยต้องไปรอ), ค่า key/ค่าเริ่มต้นใน `trackTheme.js` (server ↔ frontend) ถ้าเพิ่มคำใน `roomWords.js` ต้อง build คลิปเสียงใหม่ด้วย
 - **เวลา:** วันของคิวใช้เวลาไทย (`TZ_QUEUE`) และฐานข้อมูลเก็บเวลานาฬิกาไทย ไม่ใช่ UTC
 - **เทสต์:** ย้ายไปโฟลเดอร์ชั่วคราวและลบ env `MEDIQ_SQL*`/`HIS_*` ก่อน import `store.js` เทสต์ใหม่ต้องทำแบบเดียวกันเพื่อไม่ให้แตะฐานจริง ส่วน `api.test.mjs` เปิดเซิร์ฟเวอร์จริงบนพอร์ตว่าง ใช้ทดสอบสิ่งที่อยู่ใน `index.js` (route, timer)
 - **SQL:** `server/sql/NNN_*.sql` เรียงตามเลข ผู้ดูแลฐานข้อมูลรันเองใน SSMS โปรแกรมไม่ migrate ให้ `sql.js` จึงต้องทำงานต่อได้เมื่อคอลัมน์ใหม่ยังไม่มี (ดู `hasRouteColumns`)

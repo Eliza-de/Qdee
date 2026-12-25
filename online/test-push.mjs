@@ -43,6 +43,10 @@ await push.tick(db); assert.equal(sent.length, 4); assert.match(sent[3].title, /
 await push.tick(db); assert.equal(sent.length, 4, 'called is sent once')
 ticket = { ...ticket, status: 'waiting', stepIndex: 1, position: 1, counter: null, steps: [{}, {}] }
 await push.tick(db); assert.equal(sent.length, 5, 'next step: told again'); assert.equal(sent[4].title, 'ถัดไปคือคิวของคุณ')
+// the alert names the place of the step the patient waits for (the cashier is no exam room)
+const pay = { number: 'F001', status: 'waiting', position: 1, stepIndex: 0, departmentName: 'การเงิน', counter: null, steps: [{ board: { rooms: [{ label: 'ช่อง 1' }, { label: 'ช่อง 2' }] } }] }
+assert.equal(push.messageFor(pay).body, 'คิว F001 เป็นคิวถัดไป กรุณามารอใกล้ช่องการเงิน')
+assert.equal(push.messageFor({ ...pay, status: 'called', position: 0 }).body, 'กรุณาไปที่ช่องการเงิน')
 // a jump from 3 left to 1 left tells once (for 1), and 2 left is not told afterwards
 sent.length = 0
 ticket = { ...ticket, stepIndex: 2, position: 6 }; await push.tick(db)
